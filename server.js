@@ -1,10 +1,18 @@
+const https = require('https');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 3000;
+const HTTPS_PORT = 443;
+const HTTP_PORT = 80;
+const ADMIN_PASSWORD = 'admin337';
 const DIR = __dirname;
+const CERT_DIR = path.join(DIR, 'uniflora.work.gd');
 const DATA_FILE = path.join(DIR, 'plants.json');
+const PHOTOS_DIR = path.join(DIR, 'photos');
+if (!fs.existsSync(PHOTOS_DIR)) {
+  fs.mkdirSync(PHOTOS_DIR, { recursive: true });
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -22,8 +30,34 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-http.createServer((req, res) => {
+function readBody(req, cb) {
+  let body = '';
+  req.on('data', chunk => { body += chunk; });
+  req.on('end', () => cb(body));
+}
+
+function isValidAdmin(req) {
+  const provided = req.headers['x-admin-password'];
+  return typeof provided === 'string' && provided === ADMIN_PASSWORD;
+}
+
+function handleRequest(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
+
+  if (urlPath === '/api/login' && req.method === 'POST') {
+    readBody(req, body => {
+      try {
+        const { password } = JSON.parse(body || '{}');
+        if (typeof password === 'string' && password === ADMIN_PASSWORD) {
+          return sendJson(res, 200, { ok: true });
+        }
+        return sendJson(res, 401, { error: 'Wrong admin password' });
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid request' });
+      }
+    });
+    return;
+  }
 
   if (urlPath === '/api/plants' && req.method === 'GET') {
     fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
@@ -38,9 +72,10 @@ http.createServer((req, res) => {
   }
 
   if (urlPath === '/api/plants' && req.method === 'POST') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', () => {
+    if (!isValidAdmin(req)) {
+      return sendJson(res, 401, { error: 'Admin password required' });
+    }
+    readBody(req, body => {
       try {
         const parsed = JSON.parse(body);
         if (!Array.isArray(parsed)) return sendJson(res, 400, { error: 'Expected array' });
@@ -53,6 +88,58 @@ http.createServer((req, res) => {
       }
     });
     return;
+  }
+
+  if (urlPath.startsWith('/api/photos/')) {
+    const uid = decodeURIComponent(urlPath.slice('/api/photos/'.length)).replace(/[^A-Za-z0-9_-]/g, '');
+    if (!uid) return sendJson(res, 400, { error: 'Invalid plant id' });
+    const photoPath = path.join(PHOTOS_DIR, uid + '.jpg');
+
+    if (req.method === 'GET') {
+      return fs.readFile(photoPath, (err, buf) => {
+        if (err) {
+          res.writeHead(404);
+          return res.end('No photo');
+        }
+        res.writeHead(200, {
+          'Content-Type': 'image/jpeg',
+          'Cache-Control': 'no-cache'
+        });
+        res.end(buf);
+      });
+    }
+
+    if (req.method === 'POST') {
+      if (!isValidAdmin(req)) {
+        return sendJson(res, 401, { error: 'Admin password required' });
+      }
+      return readBody(req, body => {
+        try {
+          const { image } = JSON.parse(body || '{}');
+          const match = typeof image === 'string' && image.match(/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i);
+          if (!match) {
+            return sendJson(res, 400, { error: 'Invalid image data' });
+          }
+          const buf = Buffer.from(match[2], 'base64');
+          if (!buf.length || buf.length > 5 * 1024 * 1024) {
+            return sendJson(res, 400, { error: 'Image too large or empty' });
+          }
+          fs.writeFile(photoPath, buf, err => {
+            if (err) return sendJson(res, 500, { error: 'Failed to save photo' });
+            sendJson(res, 200, { ok: true, url: `/api/photos/${uid}?t=${Date.now()}` });
+          });
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON' });
+        }
+      });
+    }
+
+    if (req.method === 'DELETE') {
+      if (!isValidAdmin(req)) {
+        return sendJson(res, 401, { error: 'Admin password required' });
+      }
+      return fs.unlink(photoPath, () => sendJson(res, 200, { ok: true }));
+    }
   }
 
   const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
@@ -71,6 +158,42 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
     res.end(content);
   });
-}).listen(PORT, '0.0.0.0', () => {
-  console.log(`UniFlora server running on http://0.0.0.0:${PORT}`);
-});
+}
+
+/* ---------- HTTPS ---------- */
+// Reads the first file that exists (accepts both dotted and underscored names).
+function readCert(...names) {
+  for (const n of names) {
+    const p = path.join(CERT_DIR, n);
+    if (fs.existsSync(p)) return fs.readFileSync(p);
+  }
+  throw new Error('Missing certificate file: ' + names.join(' or ') + ' in ' + CERT_DIR);
+}
+
+let sslOptions;
+try {
+  sslOptions = {
+    key: readCert('uniflora.work.gd.key', 'uniflora_work_gd.key'),
+    cert: readCert('uniflora.work.gd.cer', 'uniflora_work_gd.cer'),
+    ca: readCert('ca.cer')
+  };
+} catch (e) {
+  console.error(e.message);
+  console.error('HTTPS disabled. Serving plain HTTP on port 3000 for testing only.');
+  http.createServer(handleRequest).listen(3000, '0.0.0.0', () => {
+    console.log('UniFlora (HTTP only) on http://0.0.0.0:3000');
+  });
+}
+
+if (sslOptions) {
+  https.createServer(sslOptions, handleRequest).listen(HTTPS_PORT, '0.0.0.0', () => {
+    console.log(`UniFlora HTTPS running on https://0.0.0.0:${HTTPS_PORT}`);
+  });
+
+  // Redirect all plain-HTTP traffic to HTTPS
+  http.createServer((req, res) => {
+    const host = (req.headers.host || 'uniflora.work.gd').split(':')[0];
+    res.writeHead(301, { Location: `https://${host}${req.url || '/'}` });
+    res.end();
+  }).listen(HTTP_PORT, '0.0.0.0');
+}
