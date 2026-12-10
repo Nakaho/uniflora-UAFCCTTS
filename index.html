@@ -34,6 +34,11 @@ tr:focus-visible{outline:2px solid var(--ok)}
 .ml{position:absolute;left:0;top:0;transform:translate(var(--px,0),var(--py,0)) translate(-50%,-50%);font:500 11px 'DM Sans',sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 4px #000;white-space:nowrap;pointer-events:none}
 @keyframes glow{50%{box-shadow:0 0 22px 7px var(--c)}}
 @media (prefers-reduced-motion:reduce){.pin{animation:none}}
+@media (max-width:700px){
+  .glass{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .pin{animation:none;box-shadow:0 0 8px var(--c)}
+  #art g[filter]{filter:none}
+}
 .chip{pointer-events:auto;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mut);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip[aria-pressed=true]{background:rgba(52,211,153,.2);color:#d1fae5;border-color:var(--ok)}
 .chip:focus-visible,.ctl:focus-visible,button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
@@ -101,7 +106,6 @@ label{font-size:12.5px;color:var(--mut);display:block;margin-bottom:3px}
 <div id="lv" class="hidden fixed inset-0 z-50 p-3 md:p-8 flex" style="background:rgba(2,10,7,.75)"><div class="glass rounded-3xl p-5 w-full max-w-4xl m-auto overflow-auto" style="background:rgba(8,32,24,.95);max-height:100%"><div class="flex justify-between items-center mb-3"><h2 class="text-xl m-0">Plant list &amp; stats</h2><button class="ctl glass" id="lvx" aria-label="Close">✕</button></div><div id="lvs"></div><div class="adm-only mb-3 flex flex-wrap gap-2"><button class="btn alt" id="csvx">Export CSV</button><button class="btn alt" id="csvi">Import CSV</button><button class="btn alt" id="vfy">Mark data as real</button><button class="btn alt" id="gpsb">GPS setup</button></div><div id="csvbox" class="hidden adm-only mb-4"><p class="text-sm" id="csvmsg" style="color:var(--mut)"></p><textarea id="csvt" rows="7" style="font-family:monospace;font-size:12px"></textarea><div class="flex flex-wrap gap-2 mt-2 items-center"><input id="csvf" type="file" accept=".csv,text/csv,text/plain" style="width:auto"><button class="btn alt" id="csvc">Copy</button><button class="btn" id="csva">Apply import</button></div></div><div id="lvt" class="overflow-x-auto"></div></div></div>
 <div id="qrm" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(2,10,7,.75)"><div class="glass rounded-3xl p-5 text-center" style="background:rgba(8,32,24,.95)"><div id="qrb"></div><button class="btn mt-4" id="qrx">Close</button></div></div>
 <div id="gm" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(2,10,7,.75)"><form id="gf" class="glass rounded-3xl p-5 w-full max-w-md overflow-auto" style="background:rgba(8,32,24,.95);max-height:100%"><h2 class="text-xl m-0 mb-1">GPS setup</h2><p class="text-sm mt-0 mb-3" style="color:var(--mut)">Choose two landmarks far apart. For each, press Pick and tap it on the map, then type its latitude and longitude (in Google Maps, right-click the spot and copy the numbers).</p><div class="grid grid-cols-2 gap-2 mb-3"><button type="button" class="btn alt col-span-2" id="gpa">Pick point A on map</button><input id="gla" type="number" step="any" placeholder="Latitude A" required><input id="gna" type="number" step="any" placeholder="Longitude A" required></div><div class="grid grid-cols-2 gap-2 mb-3"><button type="button" class="btn alt col-span-2" id="gpb">Pick point B on map</button><input id="glb" type="number" step="any" placeholder="Latitude B" required><input id="gnb" type="number" step="any" placeholder="Longitude B" required></div><div class="flex gap-2 justify-end"><button type="button" class="btn alt" id="gcancel">Cancel</button><button class="btn">Save</button></div></form></div>
-<div id='login' class='hidden fixed inset-0 z-50 flex items-center justify-center p-4' style='background:rgba(2,10,7,.7)'><form id='lform' class='glass rounded-3xl p-5 w-full max-w-sm' style='background:rgba(8,32,24,.92)'><h2 class='text-xl m-0 mb-1' id='ltitle'>Admin login</h2><p class='text-sm mt-0 mb-3' id='lmsg' style='color:var(--mut)'></p><div class='mb-3'><label for='lu'>Username</label><input id='lu' autocomplete='username' required></div><div class='mb-3'><label for='lp'>Password</label><input id='lp' type='password' autocomplete='current-password' required></div><div id='lc' class='mb-3 hidden'><label for='lp2'>Confirm password</label><input id='lp2' type='password' autocomplete='new-password'></div><div class='flex gap-2 justify-end'><button type='button' class='btn alt' id='lcancel'>Cancel</button><button class='btn' id='lsub'>Continue</button></div></form></div>
 
 
 <div id="modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(2,10,7,.7)">
@@ -152,7 +156,26 @@ function dAgo(w){const a=new Date(w+'T00:00:00'),n=new Date();n.setHours(0,0,0,0
 function eff(p){return p.st==='healthy'&&dAgo(p.wd)>(p.wi||10)?'water':p.st}
 function norm(a){a.forEach((p,i)=>{p.id=i;if(!p.uid)p.uid='sd'+i;if(p.nu===undefined)p.nu=UR[p.n]||'';if(!Array.isArray(p.log))p.log=[];if(!p.wi)p.wi=10;if(!p.wd)p.wd=iso(new Date())})}
 norm(plants);
-async function save(quiet){if(!admin)return false;lsSet(KEY,{list:plants,verified});try{const r=await fetch('/api/plants',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(plants)});if(!r.ok)throw new Error('HTTP '+r.status);hasShared=true;return true}catch(e){if(!quiet)toast('Could not sync to server: '+(e.message||'check connection'));return false}}
+async function save(quiet) {
+  if (!admin || !adminPass) return false;
+  lsSet(KEY, { list: plants, verified });
+  try {
+    const r = await fetch('/api/plants', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': adminPass
+      },
+      body: JSON.stringify(plants)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    hasShared = true;
+    return true;
+  } catch (e) {
+    if (!quiet) toast('Could not sync to server: ' + (e.message || 'check connection'));
+    return false;
+  }
+}
 
 function clamp(){const r=vp.getBoundingClientRect(),cw=W*v.s,ch=H*v.s;v.x=cw<=r.width?(r.width-cw)/2:Math.min(0,Math.max(r.width-cw,v.x));v.y=ch<=r.height?(r.height-ch)/2:Math.min(0,Math.max(r.height-ch,v.y))}
 function apply(){clamp();world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s})`;place()}
@@ -172,7 +195,7 @@ vp.addEventListener('pointerup',up);vp.addEventListener('pointercancel',up);
 
 function visible(p){const q=$('#q').value.trim().toLowerCase();return (fc==='All'||p.cat===fc)&&(fs==='All'||eff(p)===fs)&&(!q||[p.n,p.nu,p.b,p.zone,p.loc,p.cat].join(' ').toLowerCase().includes(q))}
 function pins(){ov.querySelectorAll('.pin:not(.draft)').forEach(n=>n.remove());let n=0;
- plants.forEach(p=>{if(!visible(p))return;n++;const b=document.createElement('button');b.className='pin'+(sel===p.id?' sel':'');b.style.cssText=`--c:${S[eff(p)].c}`;b.dataset.x=p.x;b.dataset.y=p.y;b.setAttribute('aria-label',`${p.n}, ${S[eff(p)].t}`);b.innerHTML=`${G[p.cat]}<span class="lb">${ur&&p.nu?p.nu:p.n}</span>`;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();select(p.id,false)};ov.appendChild(b)});place();
+ plants.forEach(p=>{if(!visible(p))return;n++;const b=document.createElement('button');b.className='pin'+(sel===p.id?' sel':'');b.style.cssText=`--c:${S[eff(p)].c}`;b.dataset.x=p.x;b.dataset.y=p.y;b.setAttribute('aria-label',`${p.n}, ${S[eff(p)].t}`);b.innerHTML=`${G[p.cat]}<span class="lb">${ur&&p.nu?p.nu:p.n}</span>`;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();select(p.id,false)};ov.appendChild(b)});refreshPosNodes();place();
  $('#count').textContent=n+' of '+plants.length+' plants'}
 function filters(){const f=$('#filters');f.innerHTML='';
  const mk=(l,on,fn)=>{const b=document.createElement('button');b.className='chip';b.textContent=l;b.setAttribute('aria-pressed',on);b.onclick=fn;f.appendChild(b)};
@@ -201,7 +224,7 @@ function select(id,fly){sel=id;const p=plants[id];pins();
 function closePanel(){sel=null;$('#panel').classList.remove('open');pins()}
 
 const tb=$('#addBtn');tb.onclick=()=>{adding=!adding;tb.setAttribute('aria-pressed',adding);tb.style.background=adding?'var(--ok)':'';tb.style.color=adding?'#04120d':'';tb.textContent=adding?'✕ Cancel dropping pin':'📍 Drop pin on map';vp.classList.toggle('adding',adding);if(adding){closePanel();toast('Tap anywhere on the map to drop a pin')}else clearDraft()};
-function clearDraft(){const d=$('#draft');if(d)d.remove();draft=null}
+function clearDraft(){const d=$('#draft');if(d){d.remove();refreshPosNodes()}draft=null}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))$('#fcancel').click();else closePanel()}});
 addEventListener('resize',()=>{const r=vp.getBoundingClientRect();minS=Math.max(r.width/W,r.height/H);if(v.s<minS)v.s=minS;apply()});
@@ -210,7 +233,7 @@ const today=()=>iso(new Date());
 function ago(w){const t=new Date(w+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);const d=Math.max(0,Math.round((n-t)/864e5));return t.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+(d?` (${d} day${d>1?'s':''} ago)`:' (today)')}
 function twice(b,label,fn){b.onclick=()=>{if(b.dataset.s){fn()}else{b.dataset.s=1;b.textContent='Tap again to confirm';setTimeout(()=>{b.dataset.s='';b.textContent=label},3000)}}}
 let editId=null,moving=false;
-function showDraft(){clearDraft();const x=+$('#fx').value||0,y=+$('#fy').value||0;draft={x,y};const d=document.createElement('div');d.className='pin draft';d.id='draft';d.dataset.x=x;d.dataset.y=y;d.textContent='📍';ov.appendChild(d);place();$('#fpos').textContent='Type coordinates, or choose the spot on the map.'}
+function showDraft(){clearDraft();const x=+$('#fx').value||0,y=+$('#fy').value||0;draft={x,y};const d=document.createElement('div');d.className='pin draft';d.id='draft';d.dataset.x=x;d.dataset.y=y;d.textContent='📍';ov.appendChild(d);refreshPosNodes();place();$('#fpos').textContent='Type coordinates, or choose the spot on the map.'}
 function setPos(x,y){$('#fx').value=(+x).toFixed(1);$('#fy').value=(+y).toFixed(1);showDraft()}
 function openForm(p,x,y){editId=p?p.id:null;$('#ftitle').textContent=p?'Edit plant':'Add a new plant';
  $('#fn').value=p?p.n:'';$('#fb').value=p&&p.b!=='Species not identified'?p.b:'';$('#fc').value=p?p.cat:'Trees';$('#fs').value=p?p.st:'healthy';$('#fz').value=p?p.zone:'';$('#fl').value=p?p.loc:'';$('#fm').value=p?p.m:40;$('#fsun').value=p?p.sun:'Full sun';$('#fw').value=p?p.wd:today();$('#fd').value=p?p.desc:'';$('#fe').value=p?p.eco:'';$('#fnu').value=p?p.nu||'':'';$('#fwi').value=p?p.wi||10:10;$('#fph').value='';$('#fmsg').textContent='';
@@ -222,59 +245,75 @@ $('#fcancel').onclick=()=>{$('#modal').classList.add('hidden');clearDraft();movi
 vp.addEventListener('dblclick',e=>{if(adding||moving||e.target.closest('.pin'))return;const r=vp.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,2)});
 $('#newBtn').onclick=()=>{if(adding)tb.click();closePanel();const r=world.getBoundingClientRect(),b=vp.getBoundingClientRect(),cl=n=>Math.min(100,Math.max(0,n));openForm(null,cl((b.left+b.width/2-r.left)/r.width*100),cl((b.top+b.height/2-r.top)/r.height*100))};
 const ov=$('#ov');
-function place(){const s=v.s;ov.querySelectorAll('[data-x]').forEach(n=>{n.style.setProperty('--px',(v.x+n.dataset.x/100*W*s)+'px');n.style.setProperty('--py',(v.y+n.dataset.y/100*H*s)+'px')})}
+let _posNodes=[];
+function refreshPosNodes(){_posNodes=[...ov.querySelectorAll('[data-x]')]}
+function place(){
+  const s=v.s;
+  for(let i=0;i<_posNodes.length;i++){
+    const n=_posNodes[i];
+    n.style.setProperty('--px',(v.x+n.dataset.x/100*W*s)+'px');
+    n.style.setProperty('--py',(v.y+n.dataset.y/100*H*s)+'px');
+  }
+}
 [['Toba Pirmahal Rd',175,238],['Din Dairy Farm',110,112],['Bus Stand',466,126],['Library',430,372],['Jamia Masjid',178,372],['Admin Block',278,512],['Academic Block',622,422],['D Ground Quad',462,500],['Old Boys Hostel',848,374],['New Boys Hostel',892,456],['Girls Hostel',232,874],['Orchard',330,630],['Football Ground',735,744],['Poultry Lab',938,134],['Sports Field',740,215]].forEach(([t,x,y])=>{const l=document.createElement('div');l.className='ml';l.textContent=t;l.dataset.x=x/W*100;l.dataset.y=y/H*100;ov.appendChild(l)});
+refreshPosNodes();
 $('#mapMode').onclick=e=>{const sat=$('#base').style.display==='none';$('#base').style.display=sat?'block':'none';$('#art').style.display=sat?'none':'block';e.target.textContent=sat?'🗺 Illustrated map':'🛰 Satellite view'};
 let admin=false,hasShared=false,verified=false;
 /* storage: localStorage for plants, admin account and GPS calibration; IndexedDB for photos (swap these helpers to talk to your own backend later) */
-const LS_AUTH='uaf-auth-v1',LS_GEO='uaf-geo-v1';
+const LS_GEO='uaf-geo-v1';
 const lsGet=k=>{try{const s=localStorage.getItem(k);return s?JSON.parse(s):null}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 let _pdb=null;
 function photoDB(){if(!_pdb)_pdb=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('IndexedDB unavailable'));const r=indexedDB.open('uniflora',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))}).catch(e=>{_pdb=null;throw e});return _pdb}
 function idb(mode,fn){return photoDB().then(db=>new Promise((res,rej)=>{const t=db.transaction('photos',mode),q=fn(t.objectStore('photos'));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)}))}
-const rnd=n=>{const a=new Uint8Array(n);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<n;i++)a[i]=Math.floor(Math.random()*256);return a}
-try{admin=sessionStorage.getItem('uf-admin')==='1'}catch(e){}
+let adminPass = '';
+try {
+  if (sessionStorage.getItem('uf-admin') === '1') {
+    adminPass = sessionStorage.getItem('uf-apw') || '';
+    admin = !!adminPass;
+  }
+} catch (e) {}
 function roleUI(){document.body.classList.toggle('adm',admin);$('#role').textContent=admin?'Admin':'Visitor';$('#roleBtn').textContent=admin?'🛡 Admin · Log out':'🔒 Admin login';if(!admin){if(adding)tb.click();$('#modal').classList.add('hidden')}}
-const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-/* pure-JS PBKDF2-HMAC-SHA256: same output as crypto.subtle, for plain http:// pages where subtle is blocked */
-const K256=new Int32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-const SHA_IV=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-function shaBlock(H,w){for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(((a>>>7|a<<25)^(a>>>18|a<<14)^(a>>>3))+w[i-7]+((b>>>17|b<<15)^(b>>>19|b<<13)^(b>>>10))+w[i-16])|0}
- let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
- for(let i=0;i<64;i++){const t1=(h+((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7))+((e&f)^(~e&g))+K256[i]+w[i])|0,t2=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+((a&b)^(a&c)^(b&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0}
- H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
-function sha256(m){const n=m.length,len=((n+9+63)>>6)<<6,b=new Uint8Array(len);b.set(m);b[n]=128;const dv=new DataView(b.buffer);dv.setUint32(len-8,Math.floor(n/536870912));dv.setUint32(len-4,(n*8)>>>0);const H=Int32Array.from(SHA_IV),w=new Int32Array(64);for(let o=0;o<len;o+=64){for(let i=0;i<16;i++)w[i]=dv.getInt32(o+i*4);shaBlock(H,w)}return H}
-function shaBytes(H){const o=new Uint8Array(32),dv=new DataView(o.buffer);for(let i=0;i<8;i++)dv.setInt32(i*4,H[i]);return o}
-function pbkdf2JS(pw,salt,iters){let k=pw;if(k.length>64)k=shaBytes(sha256(k));
- const ip=new Uint8Array(64).fill(0x36),op=new Uint8Array(64).fill(0x5c);k.forEach((x,i)=>{ip[i]^=x;op[i]^=x});
- const mid=p=>{const H=Int32Array.from(SHA_IV),w=new Int32Array(64),dv=new DataView(p.buffer);for(let i=0;i<16;i++)w[i]=dv.getInt32(i*4);shaBlock(H,w);return H};
- const iS=mid(ip),oS=mid(op),m1=new Uint8Array(64+salt.length+4);m1.set(ip);m1.set(salt,64);m1[m1.length-1]=1;
- const o1=new Uint8Array(96);o1.set(op);o1.set(shaBytes(sha256(m1)),64);
- let U=sha256(o1);const T=Int32Array.from(U),I=new Int32Array(8),w=new Int32Array(64);
- const step=(S,X,out)=>{out.set(S);for(let i=0;i<8;i++)w[i]=X[i];w[8]=-2147483648;for(let i=9;i<15;i++)w[i]=0;w[15]=768;shaBlock(out,w)};
- U=Int32Array.from(U);for(let n=1;n<iters;n++){step(iS,U,I);step(oS,I,U);for(let j=0;j<8;j++)T[j]^=U[j]}
- return [...T].map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
-async function hash(pw,salt){const enc=new TextEncoder();
- if(window.crypto&&crypto.subtle){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);return hx(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:150000,hash:'SHA-256'},k,256))}
- await new Promise(r=>setTimeout(r,30));return pbkdf2JS(enc.encode(pw),enc.encode(salt),150000)}
-async function getAuth(){return lsGet(LS_AUTH)}
-const lm=t=>{$('#lmsg').textContent=t};
-async function openLogin(){$('#lform').reset();lm('Checking…');$('#lsub').disabled=true;$('#login').classList.remove('hidden');const a=await getAuth();
- $('#lc').classList.toggle('hidden',!!a);$('#ltitle').textContent=a?'Admin login':'Create admin account';
- lm(a?'Sign in to manage plants.':'No admin account on this device yet. Choose a username and a password of 8 or more characters.');$('#lsub').disabled=false;$('#lu').focus()}
-$('#lform').onsubmit=async e=>{e.preventDefault();const btn=$('#lsub');if(btn.disabled)return;btn.disabled=true;lm('Working…');
- try{
-  const u=$('#lu').value.trim().toLowerCase(),p=$('#lp').value,a=await getAuth();
-  if(!a){if(p.length<8)throw new Error('Use at least 8 characters.');if(p!==$('#lp2').value)throw new Error('Passwords do not match.');
-   const salt=hx(rnd(16)),h=await hash(p,salt);
-   if(!lsSet(LS_AUTH,{u,salt,h}))throw new Error('This browser blocked storage, so the account could not be saved. Turn off private browsing and try again.')}
-  else if(u!==a.u||await hash(p,a.salt)!==a.h)throw new Error('Wrong username or password.');
-  admin=true;try{sessionStorage.setItem('uf-admin','1')}catch(x){}$('#login').classList.add('hidden');roleUI();if(!hasShared)save();toast('Admin mode on')}
- catch(err){lm(err.message||'Something went wrong. Please try again.')}
- btn.disabled=false};
-$('#lcancel').onclick=()=>$('#login').classList.add('hidden');
-$('#roleBtn').onclick=()=>{if(admin){admin=false;try{sessionStorage.removeItem('uf-admin')}catch(e){}closePanel();roleUI();toast('Logged out')}else openLogin()};
+$('#roleBtn').onclick = async () => {
+  if (admin) {
+    admin = false;
+    adminPass = '';
+    try {
+      sessionStorage.removeItem('uf-admin');
+      sessionStorage.removeItem('uf-apw');
+    } catch (e) {}
+    closePanel();
+    roleUI();
+    toast('Logged out');
+    return;
+  }
+
+  const pw = prompt('Enter Admin Password:');
+  if (!pw) return;
+
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    });
+    if (!r.ok) {
+      toast('Wrong admin password');
+      return;
+    }
+    adminPass = pw;
+    admin = true;
+    try {
+      sessionStorage.setItem('uf-admin', '1');
+      sessionStorage.setItem('uf-apw', pw);
+    } catch (e) {}
+    roleUI();
+    if (!hasShared) save();
+    toast('Admin mode on');
+  } catch (e) {
+    toast('Could not reach server');
+  }
+};
 (async()=>{try{const r=await fetch('/api/plants',{cache:'no-store'});if(r.ok){const data=await r.json();if(Array.isArray(data)&&data.length>0){hasShared=true;plants=data;norm(plants);filters();pins();openHash();return}if(Array.isArray(data)&&data.length===0){await fetch('/api/plants',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(plants)})}}}catch(e){}const d=lsGet(KEY);if(d&&Array.isArray(d.list)){hasShared=true;verified=!!d.verified;plants=d.list;norm(plants);filters();pins();openHash()}})();
 addEventListener('storage',e=>{if(e.key!==KEY)return;const d=lsGet(KEY);if(d&&Array.isArray(d.list)){verified=!!d.verified;plants=d.list;norm(plants);demoUI();if(sel!==null){plants[sel]?select(sel,false):closePanel()}else pins()}});
 const BASE=location.href.split('#')[0].split('?')[0];
@@ -282,11 +321,67 @@ let geo=null,pickCb=null,hashDone=false,ur=false;const PH={},gx={};
 function demoUI(){$('#demo').style.display=verified?'none':'';const b=$('#vfy');if(b)b.textContent=verified?'Mark data as sample':'\u2714 Mark data as real'}
 function careAdd(p,t,n){p.log=(p.log||[]).concat([{d:iso(new Date()),t,n}]).slice(-40)}
 function flyTo(x,y,s2){const [cx,cy]=center(),s=Math.max(v.s,s2||2.5);v.s=s;v.x=cx-x/100*W*s;v.y=cy-y/100*H*s;world.style.transition='transform .5s ease';apply();setTimeout(()=>world.style.transition='',520)}
-/* photos */
-async function loadPhoto(p){if(PH[p.uid]!==undefined)return PH[p.uid];let s='';try{const d=await idb('readonly',st=>st.get(p.uid));s=typeof d==='string'&&/^data:image\/jpeg;base64,/.test(d)?d:''}catch(e){}PH[p.uid]=s;return s}
-async function savePhoto(uid,img){PH[uid]=img;if(!admin)return;try{await idb('readwrite',st=>st.put(img,uid))}catch(e){toast('Photo not saved: this browser blocked its photo storage.')}}
+/* photos (stored on the backend) */
+async function loadPhoto(p) {
+  if (!p || !p.uid) return '';
+  if (PH[p.uid] !== undefined) return PH[p.uid];
+  try {
+    const r = await fetch('/api/photos/' + encodeURIComponent(p.uid), { cache: 'no-store' });
+    if (!r.ok) {
+      PH[p.uid] = '';
+      return '';
+    }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    PH[p.uid] = url;
+    return url;
+  } catch (e) {
+    return '';
+  }
+}
+async function savePhoto(uid, img) {
+  if (!admin || !adminPass) {
+    toast('Admin login required to upload photos');
+    return false;
+  }
+  try {
+    const r = await fetch('/api/photos/' + encodeURIComponent(uid), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': adminPass
+      },
+      body: JSON.stringify({ image: img })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (PH[uid] && PH[uid].startsWith('blob:')) URL.revokeObjectURL(PH[uid]);
+    PH[uid] = data.url || ('/api/photos/' + encodeURIComponent(uid) + '?t=' + Date.now());
+    return true;
+  } catch (e) {
+    toast('Photo upload failed: ' + (e.message || 'check connection'));
+    return false;
+  }
+}
 function shrink(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
-function delPlant(id){const p=plants[id];plants.splice(id,1);norm(plants);if(p.uid){delete PH[p.uid];if(admin)idb('readwrite',st=>st.delete(p.uid)).catch(()=>{})}save();closePanel();toast(p.n+' removed')}
+function delPlant(id) {
+  const p = plants[id];
+  plants.splice(id, 1);
+  norm(plants);
+  if (p.uid) {
+    if (PH[p.uid] && PH[p.uid].startsWith('blob:')) URL.revokeObjectURL(PH[p.uid]);
+    delete PH[p.uid];
+    if (admin && adminPass) {
+      fetch('/api/photos/' + encodeURIComponent(p.uid), {
+        method: 'DELETE',
+        headers: { 'x-admin-password': adminPass }
+      }).catch(() => {});
+    }
+  }
+  save();
+  closePanel();
+  toast(p.n + ' removed');
+}
 /* QR */
 function showQR(p){const url=BASE+'#plant-'+p.uid,qr=qrcode(0,'M');qr.addData(url);qr.make();$('#qrb').innerHTML=`<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;width:240px">${qr.createSvgTag({scalable:true})}</div><h3 class="serif mt-3 mb-1">${p.n}</h3><div class="text-xs" style="word-break:break-all;color:var(--mut);max-width:260px">${url}</div>`;$('#qrm').classList.remove('hidden')}
 $('#qrx').onclick=()=>$('#qrm').classList.add('hidden');
@@ -320,7 +415,7 @@ $('#vfy').onclick=()=>{if(!admin)return;verified=!verified;demoUI();save();toast
 function locate(){if(!navigator.geolocation)return toast('Location is not available on this device.');if(!geo)return toast('GPS is not set up yet. An admin needs to calibrate it first.');
  navigator.geolocation.getCurrentPosition(pos=>{const la=pos.coords.latitude,lo=pos.coords.longitude,A=geo.a,B=geo.b,x=A.x+(lo-A.lng)*(B.x-A.x)/(B.lng-A.lng),y=A.y+(la-A.lat)*(B.y-A.y)/(B.lat-A.lat);
   if(!isFinite(x)||!isFinite(y)||x<0||x>100||y<0||y>100)return toast('You appear to be outside the campus map.');
-  let d=$('#me');if(!d){d=document.createElement('div');d.id='me';d.className='me';ov.appendChild(d)}d.dataset.x=x;d.dataset.y=y;place();flyTo(x,y)},()=>toast('Could not get your location. Check that location access is allowed.'),{enableHighAccuracy:true,timeout:10000})}
+  let d=$('#me');if(!d){d=document.createElement('div');d.id='me';d.className='me';ov.appendChild(d);refreshPosNodes()}d.dataset.x=x;d.dataset.y=y;place();flyTo(x,y)},()=>toast('Could not get your location. Check that location access is allowed.'),{enableHighAccuracy:true,timeout:10000})}
 $('#locBtn').onclick=locate;
 $('#gpsb').onclick=()=>{$('#lv').classList.add('hidden');$('#gm').classList.remove('hidden')};
 function gpick(k){$('#gm').classList.add('hidden');pickCb=(x,y)=>{gx[k]={x,y};$('#gp'+k).textContent='Point '+k.toUpperCase()+' picked ('+x.toFixed(1)+'%, '+y.toFixed(1)+'%)';$('#gm').classList.remove('hidden')};vp.classList.add('adding');toast('Tap the landmark on the map')}
@@ -334,8 +429,17 @@ $('#gf').onsubmit=async e=>{e.preventDefault();if(!admin)return;const a=+$('#gla
 const UD={'Visitor':'\u0632\u0627\u0626\u0631','Admin':'\u0645\u0646\u062a\u0638\u0645','Sample data':'\u0646\u0645\u0648\u0646\u06c1 \u0688\u06cc\u0679\u0627','Healthy':'\u0635\u062d\u062a \u0645\u0646\u062f','Needs water':'\u067e\u0627\u0646\u06cc \u062f\u0631\u06a9\u0627\u0631 \u06c1\u06d2','Under treatment':'\u0632\u06cc\u0631 \u0639\u0644\u0627\u062c','All types':'\u062a\u0645\u0627\u0645 \u0627\u0642\u0633\u0627\u0645','Trees':'\u062f\u0631\u062e\u062a','Shrubs':'\u062c\u06be\u0627\u0691\u06cc\u0627\u06ba','Medicinal':'\u0627\u062f\u0648\u06cc\u0627\u062a\u06cc','Flowering':'\u067e\u06be\u0648\u0644\u062f\u0627\u0631','Any health':'\u06a9\u0648\u0626\u06cc \u0628\u06be\u06cc \u062d\u0627\u0644\u062a','Zone':'\u0639\u0644\u0627\u0642\u06c1','Location':'\u0645\u0642\u0627\u0645','Last watered':'\u0622\u062e\u0631\u06cc \u0628\u0627\u0631 \u067e\u0627\u0646\u06cc','Sunlight':'\u062f\u06be\u0648\u067e','Map point':'\u0646\u0642\u0634\u06d2 \u067e\u0631 \u0645\u0642\u0627\u0645','Soil moisture':'\u0645\u0679\u06cc \u06a9\u06cc \u0646\u0645\u06cc','About this plant':'\u0627\u0633 \u067e\u0648\u062f\u06d2 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Why it matters':'\u06cc\u06c1 \u06a9\u06cc\u0648\u06ba \u0627\u06c1\u0645 \u06c1\u06d2','Care log':'\u0646\u06af\u06c1\u062f\u0627\u0634\u062a \u06a9\u0627 \u0631\u06cc\u06a9\u0627\u0631\u0688','No care recorded yet.':'\u0627\u0628\u06be\u06cc \u06a9\u0648\u0626\u06cc \u0631\u06cc\u06a9\u0627\u0631\u0688 \u0646\u06c1\u06cc\u06ba','Full sun':'\u067e\u0648\u0631\u06cc \u062f\u06be\u0648\u067e','Partial shade':'\u062c\u0632\u0648\u06cc \u0633\u0627\u06cc\u06c1','Shade':'\u0633\u0627\u06cc\u06c1','Change status':'\u062d\u0627\u0644\u062a \u062a\u0628\u062f\u06cc\u0644 \u06a9\u0631\u06cc\u06ba','Overdue for water':'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u0645\u0642\u0631\u0631\u06c1 \u0645\u062f\u062a \u06af\u0632\u0631 \u06af\u0626\u06cc','\uff0b Add a New Plant':'\uff0b \u0646\u06cc\u0627 \u067e\u0648\u062f\u0627 \u0634\u0627\u0645\u0644 \u06a9\u0631\u06cc\u06ba','\ud83d\udccb List & stats':'\ud83d\udccb \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','\ud83d\udccd My location':'\ud83d\udccd \u0645\u06cc\u0631\u0627 \u0645\u0642\u0627\u0645','\ud83d\udef0 Satellite view':'\ud83d\udef0 \u0633\u06cc\u0679\u0644\u0627\u0626\u0679 \u0645\u0646\u0638\u0631','\ud83d\uddfa Illustrated map':'\ud83d\uddfa \u062a\u0635\u0648\u06cc\u0631\u06cc \u0646\u0642\u0634\u06c1','\ud83d\udd12 Admin login':'\ud83d\udd12 \u0645\u0646\u062a\u0638\u0645 \u0644\u0627\u06af \u0627\u0646','\ud83d\udee1 Admin \u00b7 Log out':'\ud83d\udee1 \u0645\u0646\u062a\u0638\u0645 \u00b7 \u0644\u0627\u06af \u0622\u0626\u0679','Plant list & stats':'\u067e\u0648\u062f\u0648\u06ba \u06a9\u06cc \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','Total plants':'\u06a9\u0644 \u067e\u0648\u062f\u06d2','Name':'\u0646\u0627\u0645','Type':'\u0642\u0633\u0645','Status':'\u062d\u0627\u0644\u062a','\u2713 Edit':'','\u270e Edit':'\u270e \u062a\u0631\u0645\u06cc\u0645','\ud83d\uddd1 Remove':'\ud83d\uddd1 \u062d\u0630\u0641 \u06a9\u0631\u06cc\u06ba','\u25a6 QR code':'\u25a6 \u06a9\u06cc\u0648 \u0622\u0631 \u06a9\u0648\u0688','\ud83d\udca7 Mark as watered today':'\ud83d\udca7 \u0622\u062c \u067e\u0627\u0646\u06cc \u062f\u06cc\u0627 \u06af\u06cc\u0627','Close':'\u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba'};
 const orig=new WeakMap();
 function trNode(n){if(n.nodeType===3){const t=n.nodeValue.trim();if(!t)return;if(ur){const k=orig.get(n)||t;if(UD[k]){orig.set(n,k);n.nodeValue=n.nodeValue.replace(t,UD[k])}}else if(orig.has(n)){const k=orig.get(n);n.nodeValue=n.nodeValue.replace(UD[k],k);orig.delete(n)}}else if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|SVG)$/i.test(n.tagName)){n.childNodes.forEach(trNode)}}
-new MutationObserver(ms=>{if(ur)ms.forEach(m=>m.addedNodes.forEach(trNode))}).observe(document.body,{childList:true,subtree:true});
-$('#langBtn').onclick=()=>{ur=!ur;document.body.classList.toggle('ur',ur);trNode(document.body);$('#q').placeholder=ur?'\u067e\u0648\u062f\u06d2 \u06cc\u0627 \u062c\u06af\u06c1 \u062a\u0644\u0627\u0634 \u06a9\u0631\u06cc\u06ba':'Search plants or places';$('#langBtn').textContent=ur?'\ud83c\udf10 English':'\ud83c\udf10 \u0627\u0631\u062f\u0648';pins()};
+let urObs=null;
+function setUrObs(on){
+  if(on&&!urObs){
+    urObs=new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(trNode)));
+    urObs.observe(document.body,{childList:true,subtree:true});
+  }else if(!on&&urObs){
+    urObs.disconnect();
+    urObs=null;
+  }
+}
+$('#langBtn').onclick=()=>{ur=!ur;setUrObs(ur);document.body.classList.toggle('ur',ur);trNode(document.body);$('#q').placeholder=ur?'\u067e\u0648\u062f\u06d2 \u06cc\u0627 \u062c\u06af\u06c1 \u062a\u0644\u0627\u0634 \u06a9\u0631\u06cc\u06ba':'Search plants or places';$('#langBtn').textContent=ur?'\ud83c\udf10 English':'\ud83c\udf10 \u0627\u0631\u062f\u0648';pins()};
 demoUI();setTimeout(openHash,60);
 
 $('#form').onsubmit=async e=>{e.preventDefault();const btn=$('#form button[type=submit]'),msg=$('#fmsg'),name=esc($('#fn').value.trim());
@@ -347,7 +451,10 @@ $('#form').onsubmit=async e=>{e.preventDefault();const btn=$('#form button[type=
   if(isEdit){Object.assign(plants[editId],o);id=editId}else{o.id=plants.length;o.uid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.log=[];plants.push(o);id=o.id}
   const ok=await save(true);
   if(!ok){if(old)Object.assign(plants[id],old);else plants.splice(id,1);norm(plants);pins();msg.textContent='Not saved: this browser blocked or filled its storage. Turn off private browsing and try again.';btn.disabled=false;return}
-  if(img)await savePhoto(plants[id].uid,img);
+  if (img) {
+    const pOk = await savePhoto(plants[id].uid, img);
+    if (!pOk) toast('Plant saved, but photo upload failed');
+  }
   $('#modal').classList.add('hidden');clearDraft();msg.textContent='';pins();select(id,false);toast(isEdit?'Changes saved':'Plant added to the map');editId=null}
  catch(err){msg.textContent='Something went wrong: '+((err&&err.message)||'please try again')}
  btn.disabled=false};
