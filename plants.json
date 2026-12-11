@@ -18,7 +18,11 @@
     "uid": "sd0",
     "nu": "نیم",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "tp": "fungus on the plants",
+    "th": "",
+    "tn": "",
+    "ts": "2026-12-11"
   },
   {
     "n": "Shisham",
@@ -58,7 +62,7 @@
     "wd": "2026-12-08",
     "id": 2,
     "uid": "sd2",
-    "nu": "��یپل",
+    "nu": "پیپل",
     "log": [],
     "wi": 10
   },
@@ -74,13 +78,94 @@
     "m": 18,
     "sun": "Full sun",
     "d": 7,
-    "desc": "A thorny climber whose bright magenta colour comes from papery bracts, not petals.",
+    "desc": "The species grows 1 to 12 metres (3 to 39 ft) tall, scrambling over other plants with their spiky thorns. They are evergreen where rainfall occurs all year, or deciduous if there is a dry season. The leaves are alternate, simple ovate-acuminate, 4–13 cm (1.6–5.1 in) long and 2–6 cm (0.79–2.4 in) broad. The actual flower of the plant is small and generally white, but each cluster of three flowers is surrounded by three or six bracts with the bright colours associated with the plant, including pink, magenta, purple, red, orange, white, or yellow. Bougainvillea glabra is sometimes called paper flower because its bracts are thin and papery. The fruit is a narrow five-lobed achene.\n\nHistory\nThe first European to describe these plants was Philibert Commerçon, a botanist accompanying French Navy admiral Louis Antoine de Bougainville during his voyage of circumnavigation of the Earth, and first published by Antoine Laurent de Jussieu in 1789.[3]\n\n\nBougainvillea glabra in Kerala\nTwenty years after Commerçon's description, it was first published as 'Buginvillæa' in Genera Plantarum by A. L. de Jussieu in 1789",
     "eco": "Tolerates drought and heat; flowers draw butterflies and sunbirds to the building edge.",
-    "wd": "2026-12-02",
+    "wd": "2026-12-11",
     "id": 3,
     "uid": "sd4",
     "nu": "بوگن ویلیا",
-    "log": [],
+    "log": [
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Fertilized",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Watered",
+        "n": ""
+      },
+      {
+        "d": "2026-12-11",
+        "t": "Treated",
+        "n": "with petrol"
+      }
+    ],
     "wi": 10
   },
   {
@@ -381,6 +466,26 @@
     "wi": 10,
     "id": 16,
     "uid": "umxhh4ahplbo",
+    "log": []
+  },
+  {
+    "n": "abc",
+    "b": "sdkal",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "sakld",
+    "x": 54.2,
+    "y": 60.8,
+    "st": "healthy",
+    "m": 44,
+    "sun": "Full sun",
+    "wd": "2026-12-11",
+    "desc": "sad",
+    "eco": "sad",
+    "nu": "adlk",
+    "wi": 10,
+    "id": 17,
+    "uid": "umxix2kmr3up",
     "log": []
   }
 ]

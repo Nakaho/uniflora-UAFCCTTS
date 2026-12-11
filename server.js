@@ -2,96 +2,304 @@ const https = require('https');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const HTTPS_PORT = 443;
 const HTTP_PORT = 80;
-const ADMIN_PASSWORD = 'admin337';
 const DIR = __dirname;
 const CERT_DIR = path.join(DIR, 'uniflora.work.gd');
 const DATA_FILE = path.join(DIR, 'plants.json');
+const CONFIG_FILE = path.join(DIR, 'config.json');
+const MAP_FILE = path.join(DIR, 'map.json');
 const PHOTOS_DIR = path.join(DIR, 'photos');
-if (!fs.existsSync(PHOTOS_DIR)) {
-  fs.mkdirSync(PHOTOS_DIR, { recursive: true });
+const BACKUP_DIR = path.join(DIR, 'backups');
+const DELETED_PHOTOS_DIR = path.join(BACKUP_DIR, 'deleted-photos');
+const MAP_BACKUP_DIR = path.join(BACKUP_DIR, 'map');
+const KEEP_BACKUPS = 20;
+const KEEP_DELETED_PHOTOS = 50;
+
+/* ---------- secrets: environment variable or a .env file (never served) ---------- */
+function loadDotEnv() {
+  try {
+    const raw = fs.readFileSync(path.join(DIR, '.env'), 'utf8');
+    raw.split(/\r?\n/).forEach(line => {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (!m || line.trim().startsWith('#')) return;
+      let val = m[2];
+      if (/^(".*"|'.*')$/.test(val)) val = val.slice(1, -1);
+      if (process.env[m[1]] === undefined) process.env[m[1]] = val;
+    });
+  } catch (e) { /* no .env file: fine */ }
 }
+loadDotEnv();
+const ADMIN_PASSWORD = process.env.UNIFLORA_ADMIN_PASSWORD || '';
+if (!ADMIN_PASSWORD) {
+  console.error('UNIFLORA_ADMIN_PASSWORD is not set.');
+  console.error('PowerShell:  $env:UNIFLORA_ADMIN_PASSWORD = "your-password"; node server.js');
+  console.error('or create a .env file next to server.js containing:  UNIFLORA_ADMIN_PASSWORD=your-password');
+  process.exit(1);
+}
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+const ADMIN_HASH = sha(ADMIN_PASSWORD);
+const passwordOk = given => typeof given === 'string' && crypto.timingSafeEqual(sha(given), ADMIN_HASH);
+
+[PHOTOS_DIR, BACKUP_DIR, DELETED_PHOTOS_DIR, MAP_BACKUP_DIR].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
   '.svg': 'image/svg+xml'
 };
 
+/* ---------- helpers ---------- */
 function sendJson(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
 }
 
-function readBody(req, cb) {
-  let body = '';
-  req.on('data', chunk => { body += chunk; });
-  req.on('end', () => cb(body));
+// Reads a request body with a size cap (413 if exceeded).
+function readBody(req, res, limit, cb) {
+  let body = '', size = 0, done = false;
+  req.on('data', chunk => {
+    if (done) return;
+    size += chunk.length;
+    if (size > limit) {
+      done = true;
+      sendJson(res, 413, { error: 'Request too large' });
+      req.destroy();
+      return;
+    }
+    body += chunk;
+  });
+  req.on('end', () => { if (!done) { done = true; cb(body); } });
 }
 
-function isValidAdmin(req) {
-  const provided = req.headers['x-admin-password'];
-  return typeof provided === 'string' && provided === ADMIN_PASSWORD;
+// Write to a temp file, then rename over the target: a crash never leaves half a file.
+function writeAtomic(file, data) {
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+}
+
+function stamp() {
+  const d = new Date(), p = (n, l = 2) => String(n).padStart(l, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${p(d.getMilliseconds(), 3)}`;
+}
+
+function prune(dir, keep) {
+  try {
+    const files = fs.readdirSync(dir).filter(f => !f.endsWith('.tmp') && fs.statSync(path.join(dir, f)).isFile()).sort();
+    files.slice(0, Math.max(0, files.length - keep)).forEach(f => fs.unlinkSync(path.join(dir, f)));
+  } catch (e) { /* best effort */ }
+}
+
+function backupPlants() {
+  if (!fs.existsSync(DATA_FILE)) return;
+  fs.copyFileSync(DATA_FILE, path.join(BACKUP_DIR, `plants-${stamp()}.json`));
+  prune(BACKUP_DIR, KEEP_BACKUPS);
+}
+
+/* ---------- simple in-memory, per-IP rate limiting ---------- */
+const buckets = new Map();
+const clientIp = req => req.socket.remoteAddress || 'unknown';
+function hit(req, name, windowMs) {
+  const key = name + ':' + clientIp(req), now = Date.now();
+  let b = buckets.get(key);
+  if (!b || now > b.reset) { b = { n: 0, reset: now + windowMs }; buckets.set(key, b); }
+  b.n++;
+  return b.n;
+}
+function count(req, name) {
+  const b = buckets.get(name + ':' + clientIp(req));
+  return b && Date.now() <= b.reset ? b.n : 0;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, b] of buckets) if (now > b.reset) buckets.delete(k);
+}, 60000).unref();
+
+const MAX_FAILED_LOGINS = 10, FAIL_WINDOW = 15 * 60 * 1000;
+const MAX_WRITES = 120, WRITE_WINDOW = 60 * 1000;
+
+// true if the request may continue; otherwise a response has already been sent
+function adminGate(req, res) {
+  if (count(req, 'fail') >= MAX_FAILED_LOGINS) {
+    sendJson(res, 429, { error: 'Too many failed attempts. Try again in 15 minutes.' });
+    return false;
+  }
+  if (hit(req, 'write', WRITE_WINDOW) > MAX_WRITES) {
+    sendJson(res, 429, { error: 'Too many requests. Slow down.' });
+    return false;
+  }
+  if (!passwordOk(req.headers['x-admin-password'])) {
+    hit(req, 'fail', FAIL_WINDOW);
+    sendJson(res, 401, { error: 'Admin password required' });
+    return false;
+  }
+  return true;
+}
+
+/* ---------- static files: allow-list, so secrets and data are never served ---------- */
+const BLOCKED_DIRS = new Set(['backups', 'node_modules', 'photos', path.basename(CERT_DIR).toLowerCase()]);
+function staticAllowed(rel) {
+  const parts = rel.split(/[\\/]+/).filter(Boolean);
+  if (!parts.length) return false;
+  if (parts.some(p => p.startsWith('.'))) return false;
+  if (parts.slice(0, -1).some(p => BLOCKED_DIRS.has(p.toLowerCase()))) return false;
+  const file = parts[parts.length - 1];
+  if (/^server.*\.js$/i.test(file)) return false;
+  return Object.prototype.hasOwnProperty.call(MIME, path.extname(file).toLowerCase());
+}
+
+/* ---------- campus map layout (grass, roads, buildings, labels) ---------- */
+const MAP_W = 1051, MAP_H = 893;
+const MAP_TYPES = new Set(['grass', 'road', 'building', 'label']);
+const MAP_FILLS = new Set(['tr', 'cr', 'st', 'or', 'pl', 'dr', 'fg', 'fr', 'wt', 'sa', 'hg', 'pk']);
+const MAP_BSTYLES = new Set(['acad', 'house', 'mosque', 'lab', 'gh', 'sports', 'shed', 'tank']);
+const MAP_RSTYLES = new Set(['main', 'street', 'lane', 'foot', 'cycle', 'dirt', 'canal']);
+const MAP_MIN_PTS = { grass: 3, building: 3, road: 2, label: 1 };
+const MAP_MAX_ELEMENTS = 500, MAP_MAX_PTS = 300;
+// Returns a cleaned element list, or throws Error with a message for the admin.
+function cleanMapElements(list) {
+  if (!Array.isArray(list)) throw new Error('Expected an elements array');
+  if (list.length > MAP_MAX_ELEMENTS) throw new Error('Too many map elements (max ' + MAP_MAX_ELEMENTS + ')');
+  const num = (n, lo, hi) => typeof n === 'number' && isFinite(n) && n >= lo && n <= hi;
+  return list.map((el, i) => {
+    if (!el || typeof el !== 'object' || !MAP_TYPES.has(el.type)) throw new Error('Element ' + (i + 1) + ' has an invalid type');
+    const pts = Array.isArray(el.pts) ? el.pts : [];
+    if (pts.length < MAP_MIN_PTS[el.type] || pts.length > MAP_MAX_PTS) throw new Error('Element ' + (i + 1) + ' has an invalid number of points');
+    const clean = {
+      id: String(el.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || ('e' + Date.now().toString(36) + i),
+      type: el.type,
+      name: String(el.name || '').replace(/[<>&"]/g, '').trim().slice(0, 60),
+      pts: pts.map(q => {
+        if (!Array.isArray(q) || !num(q[0], -50, MAP_W + 50) || !num(q[1], -50, MAP_H + 50)) throw new Error('Element ' + (i + 1) + ' has an invalid point');
+        return [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10];
+      })
+    };
+    if (el.type === 'label') clean.pts = clean.pts.slice(0, 1);
+    if (el.type === 'grass') clean.fill = MAP_FILLS.has(el.fill) ? el.fill : 'st';
+    if (el.type === 'building') clean.bs = MAP_BSTYLES.has(el.bs) ? el.bs : 'acad';
+    if (el.type === 'road') { clean.rs = MAP_RSTYLES.has(el.rs) ? el.rs : 'street'; clean.w = num(el.w, 2, 30) ? el.w : 9; }
+    return clean;
+  });
 }
 
 function handleRequest(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
 
+  /* login */
   if (urlPath === '/api/login' && req.method === 'POST') {
-    readBody(req, body => {
+    if (count(req, 'fail') >= MAX_FAILED_LOGINS) {
+      return sendJson(res, 429, { error: 'Too many failed attempts. Try again in 15 minutes.' });
+    }
+    return readBody(req, res, 2000, body => {
       try {
         const { password } = JSON.parse(body || '{}');
-        if (typeof password === 'string' && password === ADMIN_PASSWORD) {
-          return sendJson(res, 200, { ok: true });
-        }
+        if (passwordOk(password)) return sendJson(res, 200, { ok: true });
+        hit(req, 'fail', FAIL_WINDOW);
         return sendJson(res, 401, { error: 'Wrong admin password' });
       } catch {
         return sendJson(res, 400, { error: 'Invalid request' });
       }
     });
-    return;
   }
 
+  /* plants */
   if (urlPath === '/api/plants' && req.method === 'GET') {
-    fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
+    return fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
       if (err) return sendJson(res, 200, []);
       try {
         sendJson(res, 200, JSON.parse(raw));
       } catch {
-        sendJson(res, 500, { error: 'Invalid plants.json' });
+        sendJson(res, 500, { error: 'Invalid plants.json. Restore a copy from the backups folder.' });
       }
     });
-    return;
   }
 
   if (urlPath === '/api/plants' && req.method === 'POST') {
-    if (!isValidAdmin(req)) {
-      return sendJson(res, 401, { error: 'Admin password required' });
-    }
-    readBody(req, body => {
+    if (!adminGate(req, res)) return;
+    return readBody(req, res, 5 * 1024 * 1024, body => {
       try {
         const parsed = JSON.parse(body);
-        if (!Array.isArray(parsed)) return sendJson(res, 400, { error: 'Expected array' });
-        fs.writeFile(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8', err => {
-          if (err) return sendJson(res, 500, { error: 'Write failed' });
-          sendJson(res, 200, { ok: true });
-        });
-      } catch {
-        sendJson(res, 400, { error: 'Invalid JSON' });
+        if (!Array.isArray(parsed) || !parsed.every(p => p && typeof p === 'object' && !Array.isArray(p))) {
+          return sendJson(res, 400, { error: 'Expected an array of plant objects' });
+        }
+        const next = JSON.stringify(parsed, null, 2);
+        let current = null;
+        try { current = fs.readFileSync(DATA_FILE, 'utf8'); } catch (e) { /* first save */ }
+        if (current !== next) {
+          backupPlants();
+          writeAtomic(DATA_FILE, next);
+        }
+        sendJson(res, 200, { ok: true });
+      } catch (e) {
+        sendJson(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : 'Write failed' });
       }
     });
-    return;
   }
 
+  /* shared settings (GPS calibration) */
+  if (urlPath === '/api/config' && req.method === 'GET') {
+    return fs.readFile(CONFIG_FILE, 'utf8', (err, raw) => {
+      if (err) return sendJson(res, 200, {});
+      try { sendJson(res, 200, JSON.parse(raw)); } catch { sendJson(res, 200, {}); }
+    });
+  }
+
+  if (urlPath === '/api/config' && req.method === 'POST') {
+    if (!adminGate(req, res)) return;
+    return readBody(req, res, 20 * 1024, body => {
+      try {
+        const { geo } = JSON.parse(body || '{}');
+        const pt = q => q && [q.x, q.y, q.lat, q.lng].every(n => typeof n === 'number' && isFinite(n));
+        if (!geo || !pt(geo.a) || !pt(geo.b)) return sendJson(res, 400, { error: 'Invalid calibration data' });
+        const clean = { a: { x: geo.a.x, y: geo.a.y, lat: geo.a.lat, lng: geo.a.lng }, b: { x: geo.b.x, y: geo.b.y, lat: geo.b.lat, lng: geo.b.lng } };
+        writeAtomic(CONFIG_FILE, JSON.stringify({ geo: clean }, null, 2));
+        sendJson(res, 200, { ok: true });
+      } catch (e) {
+        sendJson(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : 'Write failed' });
+      }
+    });
+  }
+
+  /* campus map layout */
+  if (urlPath === '/api/map' && req.method === 'GET') {
+    return fs.readFile(MAP_FILE, 'utf8', (err, raw) => {
+      if (err) return sendJson(res, 200, { elements: [] });
+      try { sendJson(res, 200, JSON.parse(raw)); } catch { sendJson(res, 200, { elements: [] }); }
+    });
+  }
+
+  if (urlPath === '/api/map' && req.method === 'POST') {
+    if (!adminGate(req, res)) return;
+    return readBody(req, res, 1024 * 1024, body => {
+      try {
+        const { elements } = JSON.parse(body || '{}');
+        const clean = cleanMapElements(elements);
+        if (fs.existsSync(MAP_FILE)) {
+          fs.copyFileSync(MAP_FILE, path.join(MAP_BACKUP_DIR, `map-${stamp()}.json`));
+          prune(MAP_BACKUP_DIR, KEEP_BACKUPS);
+        }
+        writeAtomic(MAP_FILE, JSON.stringify({ elements: clean }, null, 2));
+        sendJson(res, 200, { ok: true, elements: clean });
+      } catch (e) {
+        if (e instanceof SyntaxError) return sendJson(res, 400, { error: 'Invalid JSON' });
+        sendJson(res, e && e.message && !/ENOENT|EACCES|EPERM/.test(e.message) ? 400 : 500, { error: e && e.message ? e.message : 'Write failed' });
+      }
+    });
+  }
+
+  /* photos */
   if (urlPath.startsWith('/api/photos/')) {
-    const uid = decodeURIComponent(urlPath.slice('/api/photos/'.length)).replace(/[^A-Za-z0-9_-]/g, '');
+    let uid;
+    try { uid = decodeURIComponent(urlPath.slice('/api/photos/'.length)).replace(/[^A-Za-z0-9_-]/g, ''); } catch { uid = ''; }
     if (!uid) return sendJson(res, 400, { error: 'Invalid plant id' });
     const photoPath = path.join(PHOTOS_DIR, uid + '.jpg');
 
@@ -101,52 +309,59 @@ function handleRequest(req, res) {
           res.writeHead(404);
           return res.end('No photo');
         }
-        res.writeHead(200, {
-          'Content-Type': 'image/jpeg',
-          'Cache-Control': 'no-cache'
-        });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache' });
         res.end(buf);
       });
     }
 
     if (req.method === 'POST') {
-      if (!isValidAdmin(req)) {
-        return sendJson(res, 401, { error: 'Admin password required' });
-      }
-      return readBody(req, body => {
+      if (!adminGate(req, res)) return;
+      return readBody(req, res, 8 * 1024 * 1024, body => {
         try {
           const { image } = JSON.parse(body || '{}');
           const match = typeof image === 'string' && image.match(/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i);
-          if (!match) {
-            return sendJson(res, 400, { error: 'Invalid image data' });
-          }
+          if (!match) return sendJson(res, 400, { error: 'Invalid image data' });
           const buf = Buffer.from(match[2], 'base64');
           if (!buf.length || buf.length > 5 * 1024 * 1024) {
             return sendJson(res, 400, { error: 'Image too large or empty' });
           }
-          fs.writeFile(photoPath, buf, err => {
-            if (err) return sendJson(res, 500, { error: 'Failed to save photo' });
-            sendJson(res, 200, { ok: true, url: `/api/photos/${uid}?t=${Date.now()}` });
-          });
-        } catch {
-          sendJson(res, 400, { error: 'Invalid JSON' });
+          writeAtomic(photoPath, buf);
+          sendJson(res, 200, { ok: true, url: `/api/photos/${uid}?t=${Date.now()}` });
+        } catch (e) {
+          sendJson(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : 'Failed to save photo' });
         }
       });
     }
 
     if (req.method === 'DELETE') {
-      if (!isValidAdmin(req)) {
-        return sendJson(res, 401, { error: 'Admin password required' });
-      }
-      return fs.unlink(photoPath, () => sendJson(res, 200, { ok: true }));
+      if (!adminGate(req, res)) return;
+      // move to backups instead of destroying it
+      try {
+        if (fs.existsSync(photoPath)) {
+          fs.renameSync(photoPath, path.join(DELETED_PHOTOS_DIR, `${uid}-${stamp()}.jpg`));
+          prune(DELETED_PHOTOS_DIR, KEEP_DELETED_PHOTOS);
+        }
+      } catch (e) { /* ignore */ }
+      return sendJson(res, 200, { ok: true });
     }
+
+    res.writeHead(405, { Allow: 'GET, POST, DELETE' });
+    return res.end('Method not allowed');
   }
 
-  const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  if (urlPath.startsWith('/api/')) return sendJson(res, 404, { error: 'Not found' });
+
+  /* static files */
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end('Method not allowed');
+  }
+  let rel;
+  try { rel = urlPath === '/' ? 'index.html' : decodeURIComponent(urlPath).replace(/^\/+/, ''); } catch { rel = ''; }
   const filePath = path.resolve(DIR, rel);
-  if (!filePath.startsWith(path.resolve(DIR))) {
-    res.writeHead(403);
-    return res.end('Forbidden');
+  if (!rel || !filePath.startsWith(path.resolve(DIR) + path.sep) || !staticAllowed(path.relative(DIR, filePath))) {
+    res.writeHead(404);
+    return res.end('Not found');
   }
 
   fs.readFile(filePath, (err, content) => {
@@ -155,8 +370,8 @@ function handleRequest(req, res) {
       return res.end('Not found');
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-    res.end(content);
+    res.writeHead(200, { 'Content-Type': MIME[ext], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    res.end(req.method === 'HEAD' ? undefined : content);
   });
 }
 

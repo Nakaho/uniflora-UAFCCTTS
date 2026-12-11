@@ -3,13 +3,15 @@ const G={Trees:'🌳',Shrubs:'🌿',Medicinal:'💊',Flowering:'🌸'};
 let plants=[],loaded=false,loadMsg='Loading plants\u2026';
 const $=s=>document.querySelector(s),vp=$('#vp'),world=$('#world');
 const W=1051,H=893;let v={x:0,y:0,s:1},minS=.4,maxS=24;
-let fc='All',fs='All',sel=null,adding=false,draft=null;
+let fc='All',fs='All',sel=null,selUid=null,adding=false,draft=null;
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 
 const UR={Neem:'نیم',Shisham:'شیشم',Peepal:'پیپل',Jamun:'جامن',Bougainvillea:'بوگن ویلیا','Aloe Vera':'ایلوویرا',Moringa:'سہانجنا',Kikar:'کیکر',Oleander:'کنیر',Hibiscus:'گڑہل',Tulsi:'تلسی',Eucalyptus:'سفیدہ','Date Palm':'کھجور'};
 function dAgo(w){const a=new Date(w+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);return Math.max(0,Math.round((n-a)/864e5))}
+function dueIn(p){return (p.wi||10)-dAgo(p.wd)}
+function dueTxt(p){const d=dueIn(p);return d<0?'Overdue by '+(-d)+(d===-1?' day':' days'):d===0?'Water today':'Water in '+d+(d===1?' day':' days')}
 function eff(p){return p.st==='healthy'&&dAgo(p.wd)>(p.wi||10)?'water':p.st}
-function norm(a){a.forEach((p,i)=>{p.id=i;if(!p.uid)p.uid='sd'+i;if(p.nu===undefined)p.nu=UR[p.n]||'';if(!Array.isArray(p.log))p.log=[];if(!p.wi)p.wi=10;if(!p.wd)p.wd=iso(new Date())})}
+function norm(a){a.forEach((p,i)=>{p.id=i;if(!p.uid)p.uid='sd'+i;if(p.nu===undefined)p.nu=UR[p.n]||'';if(!Array.isArray(p.log))p.log=[];if(!p.wi)p.wi=10;if(!p.wd)p.wd=iso(new Date())});if(selUid!==null){const i=a.findIndex(p=>p.uid===selUid);sel=i<0?null:i}}
 norm(plants);
 async function save(quiet) {
   if (!admin || !adminPass) return false;
@@ -50,10 +52,12 @@ vp.addEventListener('pointerdown',e=>{if(e.target.closest('.pin'))return;vp.setP
 vp.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size==2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=vp.getBoundingClientRect();zoomAt((a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top,d/pd);pd=d;moved=99;return}
  const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>6){v.x+=dx;v.y+=dy;apply()}last=[e.clientX,e.clientY]});
 const up=e=>{if(!ptrs.has(e.pointerId))return;const wasTap=ptrs.size==1&&moved<=6;ptrs.delete(e.pointerId);vp.classList.remove('drag');
- if(e.type==='pointerup'&&wasTap){if(adding||moving||pickCb){const r=world.getBoundingClientRect();startDraft((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100)}else closePanel()}};
+ if(e.type==='pointerup'&&wasTap){if(adding||moving||pickCb){const r=world.getBoundingClientRect();startDraft((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100)}else if(ME&&ME.on){const r=world.getBoundingClientRect();meClick((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H)}else closePanel()}};
 vp.addEventListener('pointerup',up);vp.addEventListener('pointercancel',up);
 
-function visible(p){const q=$('#q').value.trim().toLowerCase();return (fc==='All'||p.cat===fc)&&(fs==='All'||eff(p)===fs)&&(!q||[p.n,p.nu,p.b,p.zone,p.loc,p.cat].join(' ').toLowerCase().includes(q))}
+/* search ignores case, Urdu diacritics and look-alike Arabic/Urdu letters */
+const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u064A\u0649]/g,'\u06CC').replace(/\u0643/g,'\u06A9').replace(/[\u0647\u0629\u06BE]/g,'\u06C1').replace(/\s+/g,' ').trim();
+function visible(p){const q=nz($('#q').value);return (fc==='All'||p.cat===fc)&&(fs==='All'||eff(p)===fs)&&(!q||nz([p.n,p.nu,p.b,p.zone,p.loc,p.cat].join(' ')).includes(q))}
 function pins(){ov.querySelectorAll('.pin:not(.draft)').forEach(n=>n.remove());let n=0;
  plants.forEach(p=>{if(!visible(p))return;n++;const b=document.createElement('button');b.className='pin'+(sel===p.id?' sel':'');b.style.cssText=`--c:${S[eff(p)].c}`;b.dataset.x=p.x;b.dataset.y=p.y;b.setAttribute('aria-label',`${p.n}, ${S[eff(p)].t}`);b.innerHTML=`${G[p.cat]}<span class="lb">${ur&&p.nu?p.nu:p.n}</span>`;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();select(p.id,false)};ov.appendChild(b)});refreshPosNodes();place();
  $('#count').textContent=plants.length?n+' of '+plants.length+' plants':loadMsg}
@@ -63,25 +67,34 @@ function filters(){const f=$('#filters');f.innerHTML='';
  const sp=document.createElement('span');sp.style.cssText='width:1px;background:var(--line);margin:0 2px';f.appendChild(sp);
  ['All','healthy','water','treatment'].forEach(s=>mk(s==='All'?'Any health':S[s].t,fs===s,()=>{fs=s;filters();pins();results()}))}
 function results(){const q=$('#q').value.trim(),ul=$('#results');if(!q){ul.classList.add('hidden');return}
- const m=plants.filter(visible);ul.innerHTML=m.length?m.map(p=>`<li><button data-i="${p.id}" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer bg-transparent border-0" style="color:var(--tx)"><b style="color:${S[eff(p)].c}">●</b> ${p.n} <i class="text-xs" style="color:var(--mut)">${p.b} · ${p.zone}</i></button></li>`).join(''):'<li class="px-3 py-2 text-sm" style="color:var(--mut)">No plants match. Try another name or clear a filter.</li>';
+ const m=plants.filter(visible);ul.innerHTML=m.length?m.map(p=>`<li><button data-i="${p.id}" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer bg-transparent border-0" style="color:var(--tx)"><b style="color:${S[eff(p)].c}">●</b> ${p.n} <i class="text-xs" style="color:var(--mut)">${p.b} · ${p.zone}</i>${dueIn(p)<=0?` <span class="text-xs" style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</button></li>`).join(''):'<li class="px-3 py-2 text-sm" style="color:var(--mut)">No plants match. Try another name or clear a filter.</li>';
  ul.classList.remove('hidden');ul.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(+b.dataset.i,true);ul.classList.add('hidden')})}
 $('#q').addEventListener('input',rafOnce(()=>{pins();results()}));
 
-function select(id,fly){sel=id;const p=plants[id];pins();
+function trBlock(p){
+ if(eff(p)!=='treatment')return '';
+ const e=v=>esc(v||''),has=p.tp||p.th||p.tn;
+ const row=(l,v)=>v?`<div class="mb-2"><div class="text-xs" style="color:var(--mut)">${l}</div><div style="white-space:pre-wrap;line-height:1.55">${e(v)}</div></div>`:'';
+ const ta=(id,l,v,ph,n)=>`<div class="mb-2"><label for="${id}">${l}</label><textarea id="${id}" rows="2" maxlength="${n}" placeholder="${ph}">${e(v)}</textarea></div>`;
+ return `<div class="mt-5 rounded-2xl p-3" style="border:1px solid var(--bad);background:rgba(248,113,113,.08)"><h3 class="serif text-base m-0 mb-2" style="color:var(--bad)">🩺 Treatment</h3>
+ <div class="text-sm vis-only">${has?row('Problem',p.tp)+row('How it is being treated',p.th)+row('Progress / latest update',p.tn):'<span style="color:var(--mut)">No treatment details added yet.</span>'}${p.ts?`<div class="text-xs" style="color:var(--mut)">Under treatment since ${e(p.ts)}</div>`:''}</div>
+ <div class="text-sm adm-only">${ta('trp','Problem / what is wrong',p.tp,'e.g. Leaf-spot fungus on lower leaves',500)}${ta('trh','How it is being treated',p.th,'e.g. Neem oil spray every 3 days, pruned infected branches',600)}${ta('trn','Progress / latest update',p.tn,'e.g. Spots reduced after 2nd spray',600)}<div class="flex items-center gap-2"><button type="button" class="btn" id="trsave">Save treatment details</button>${p.ts?`<span class="text-xs" style="color:var(--mut)">Since ${e(p.ts)}</span>`:''}</div></div></div>`}
+function select(id,fly){const p=plants[id];if(!p){closePanel();return}sel=id;selUid=p.uid;pins();
  if(fly){const [cx,cy]=center(),s=Math.max(v.s,2);v.s=s;v.x=cx-p.x/100*W*s-(innerWidth>700?190:0);v.y=cy-p.y/100*H*s-(innerWidth>700?0:90);world.style.transition='transform .5s ease';apply();setTimeout(()=>world.style.transition='',520)}
  const c=S[eff(p)].c,pan=$('#panel');
  pan.innerHTML=`<div class="p-5" style="--c:${c}"><div id="phw"></div><div class="flex justify-between items-start gap-3"><div><h2 class="text-2xl m-0">${p.n}</h2><div class="italic" style="color:var(--mut)">${p.b}</div>${p.nu?`<div class="serif text-lg" style="direction:rtl;text-align:left">${p.nu}</div>`:''}</div><button class="ctl glass" id="x" aria-label="Close panel" style="flex:none">✕</button></div>
  <div class="flex flex-wrap gap-2 mt-3"><span class="chip" style="border-color:${c};color:${c}">● <span>${S[eff(p)].t}</span></span><span class="chip">${G[p.cat]} <span>${p.cat}</span></span>${eff(p)!==p.st?'<span class="chip" style="color:var(--wat);border-color:var(--wat)">⏰ <span>Overdue for water</span></span>':''}</div>
- <dl class="mt-4 mb-0 text-sm grid gap-1" style="grid-template-columns:auto 1fr;column-gap:14px"><dt style="color:var(--mut)">Zone</dt><dd class="m-0">${p.zone}</dd><dt style="color:var(--mut)">Location</dt><dd class="m-0">${p.loc}</dd><dt style="color:var(--mut)">Last watered</dt><dd class="m-0">${ago(p.wd)}</dd><dt style="color:var(--mut)">Sunlight</dt><dd class="m-0">${p.sun}</dd><dt style="color:var(--mut)">Map point</dt><dd class="m-0">${(+p.x).toFixed(1)}% left, ${(+p.y).toFixed(1)}% top</dd></dl>
+ <dl class="mt-4 mb-0 text-sm grid gap-1" style="grid-template-columns:auto 1fr;column-gap:14px"><dt style="color:var(--mut)">Zone</dt><dd class="m-0">${p.zone}</dd><dt style="color:var(--mut)">Location</dt><dd class="m-0">${p.loc}</dd><dt style="color:var(--mut)">Last watered</dt><dd class="m-0">${ago(p.wd)}</dd><dt style="color:var(--mut)">Next watering</dt><dd class="m-0" style="${dueIn(p)<=0?'color:var(--wat);font-weight:700':''}">💧 ${dueTxt(p)}</dd><dt style="color:var(--mut)">Sunlight</dt><dd class="m-0">${p.sun}</dd><dt style="color:var(--mut)">Map point</dt><dd class="m-0">${(+p.x).toFixed(1)}% left, ${(+p.y).toFixed(1)}% top</dd></dl>
  <div class="mt-4"><div class="flex justify-between text-sm mb-1"><span>Soil moisture</span><b>${p.m}%</b></div><div class="bar"><i style="width:${p.m}%"></i></div></div>
- <h3 class="serif text-base mt-5 mb-1">About this plant</h3><p class="text-sm m-0" style="line-height:1.6">${p.desc||'No description added yet.'}</p>
+ ${trBlock(p)}<h3 class="serif text-base mt-5 mb-1">About this plant</h3><p class="text-sm m-0" style="line-height:1.6">${p.desc||'No description added yet.'}</p>
  <h3 class="serif text-base mt-4 mb-1">Why it matters</h3><p class="text-sm m-0" style="line-height:1.6">${p.eco||'—'}</p><h3 class="serif text-base mt-5 mb-1">Care log</h3><div class="text-sm" style="line-height:1.7">${(p.log||[]).slice(-5).reverse().map(l=>`<div><span style="color:var(--mut)">${l.d}</span> \u00b7 <b>${l.t}</b>${l.n?' \u2014 '+l.n:''}</div>`).join('')||'<span style="color:var(--mut)">No care recorded yet.</span>'}</div><div class="adm-only mt-3"><button class="btn w-full" id="mw">💧 Mark as watered today</button><div class="flex gap-2 mt-2"><select id="lt" style="width:auto"><option>Watered</option><option>Treated</option><option>Pruned</option><option>Fertilized</option><option>Note</option></select><input id="ln" placeholder="Note (optional)" maxlength="80"><button class="btn alt" id="la">Add</button></div></div><h3 class="serif text-base mt-5 mb-2 adm-only">Change status</h3><div class="flex gap-2 adm-only" id="stbtns">${Object.keys(S).map(k=>`<button class="chip flex-1" data-k="${k}" aria-pressed="${p.st===k}" style="padding:8px 4px;text-align:center;${p.st===k?`background:${S[k].c};color:#04120d;border-color:${S[k].c};font-weight:700`:`color:${S[k].c}`}">${S[k].t}</button>`).join('')}</div><div class="flex gap-2 mt-4 adm-only"><button class="btn alt flex-1" id="ed">✎ Edit</button><button class="btn alt flex-1" id="del" style="color:var(--bad)">🗑 Remove</button></div><button class="btn alt w-full mt-2" id="qr">▦ QR code</button></div>`;
  pan.classList.add('open');$('#x').onclick=closePanel;$('#ed').onclick=()=>openForm(p);
  $('#mw').onclick=()=>{careAdd(p,'Watered','');p.wd=iso(new Date());if(p.st==='water')p.st='healthy';save();select(id,false);toast('Marked as watered')};
  $('#la').onclick=()=>{const ty=$('#lt').value;careAdd(p,ty,esc($('#ln').value.trim()));if(ty==='Watered'){p.wd=iso(new Date());if(p.st==='water')p.st='healthy'}save();select(id,false)};
  $('#qr').onclick=()=>showQR(p);
- loadPhoto(p).then(src=>{const w=$('#phw');if(src&&w&&sel===id){w.style.marginBottom='12px';w.innerHTML='<img alt="" src="'+src+'" style="width:100%;max-height:210px;object-fit:cover;border-radius:14px">'}});document.querySelectorAll('#stbtns button').forEach(b=>b.onclick=()=>{if(p.st===b.dataset.k)return;p.st=b.dataset.k;save();select(id,false);toast('Status changed to '+S[eff(p)].t)});twice($('#del'),'🗑 Remove',()=>delPlant(id))}
-function closePanel(){sel=null;$('#panel').classList.remove('open');pins()}
+ const trs=$('#trsave');if(trs)trs.onclick=()=>{const oldTn=p.tn||'';p.tp=esc($('#trp').value.trim());p.th=esc($('#trh').value.trim());p.tn=esc($('#trn').value.trim());if(!p.ts)p.ts=iso(new Date());if(p.tn&&p.tn!==oldTn)careAdd(p,'Treated',p.tn.slice(0,80));save();select(id,false);toast('Treatment details saved')};
+ loadPhoto(p).then(src=>{const w=$('#phw');if(src&&w&&sel===id){w.style.marginBottom='12px';w.innerHTML='<img alt="" src="'+src+'" style="width:100%;max-height:210px;object-fit:cover;border-radius:14px">'}});document.querySelectorAll('#stbtns button').forEach(b=>b.onclick=()=>{if(p.st===b.dataset.k)return;p.st=b.dataset.k;if(p.st==='treatment'&&!p.ts)p.ts=iso(new Date());save();select(id,false);toast('Status changed to '+S[eff(p)].t)});twice($('#del'),'🗑 Remove',()=>delPlant(id))}
+function closePanel(){sel=null;selUid=null;$('#panel').classList.remove('open');pins()}
 
 const tb=$('#addBtn');tb.onclick=()=>{adding=!adding;tb.setAttribute('aria-pressed',adding);tb.style.background=adding?'var(--ok)':'';tb.style.color=adding?'#04120d':'';tb.textContent=adding?'✕ Cancel dropping pin':'📍 Drop pin on map';vp.classList.toggle('adding',adding);if(adding){closePanel();toast('Tap anywhere on the map to drop a pin')}else clearDraft()};
 function clearDraft(){const d=$('#draft');if(d){d.remove();refreshPosNodes()}draft=null}
@@ -102,7 +115,7 @@ function startDraft(x,y){if(pickCb){const fn=pickCb;pickCb=null;vp.classList.rem
 $('#fx').oninput=$('#fy').oninput=showDraft;
 $('#fmove').onclick=()=>{moving=true;$('#modal').classList.add('hidden');vp.classList.add('adding');toast('Tap the plant’s location on the map')};
 $('#fcancel').onclick=()=>{$('#modal').classList.add('hidden');clearDraft();moving=false};
-vp.addEventListener('dblclick',e=>{if(adding||moving||e.target.closest('.pin'))return;const r=vp.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,2)});
+vp.addEventListener('dblclick',e=>{if(adding||moving||(ME&&ME.on)||e.target.closest('.pin'))return;const r=vp.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,2)});
 $('#newBtn').onclick=()=>{if(adding)tb.click();closePanel();const r=world.getBoundingClientRect(),b=vp.getBoundingClientRect(),cl=n=>Math.min(100,Math.max(0,n));openForm(null,cl((b.left+b.width/2-r.left)/r.width*100),cl((b.top+b.height/2-r.top)/r.height*100))};
 const ov=$('#ov');
 let _posNodes=[];
@@ -133,7 +146,7 @@ try {
     admin = !!adminPass;
   }
 } catch (e) {}
-function roleUI(){document.body.classList.toggle('adm',admin);$('#role').textContent=admin?'Admin':'Visitor';$('#roleBtn').textContent=admin?'🛡 Admin · Log out':'🔒 Admin login';if(!admin){if(adding)tb.click();$('#modal').classList.add('hidden')}}
+function roleUI(){document.body.classList.toggle('adm',admin);$('#role').textContent=admin?'Admin':'Visitor';$('#roleBtn').textContent=admin?'🛡 Admin · Log out':'🔒 Admin login';if(!admin){if(adding)tb.click();$('#modal').classList.add('hidden');if(typeof meClose==='function')meClose(true)}}
 $('#roleBtn').onclick = async () => {
   if (admin) {
     admin = false;
@@ -174,9 +187,14 @@ $('#roleBtn').onclick = async () => {
     toast('Could not reach server');
   }
 };
+function netBar(msg){const b=$('#netbar');if(!b)return;if(msg){$('#netmsg').textContent=msg;b.classList.remove('off')}else b.classList.add('off')}
+let loading=false;
 async function loadPlants() {
+  if (loading) return;
+  loading = true;
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 15000);
   try {
-    const r = await fetch('/api/plants', { cache: 'no-store' });
+    const r = await fetch('/api/plants', { cache: 'no-store', signal: ac.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     if (!Array.isArray(data)) throw new Error('Unexpected response');
@@ -184,15 +202,20 @@ async function loadPlants() {
     norm(plants);
     loaded = hasShared = true;
     loadMsg = 'No plant records yet';
+    netBar('');
   } catch (e) {
     plants = [];
     loadMsg = 'Unable to load plant records';
-    toast('Unable to load plant records. Check your connection and refresh.');
+    netBar(e.name === 'AbortError' ? 'Slow connection: plant records did not load in time.' : 'Unable to load plant records. Check your connection.');
   }
+  clearTimeout(timer);
+  loading = false;
   filters();
   pins();
   openHash();
 }
+$('#netretry').onclick=()=>{netBar('');loadPlants()};
+addEventListener('online',()=>{if(!loaded)loadPlants()});
 loadPlants();
 const BASE=location.href.split('#')[0].split('?')[0];
 let geo=null,pickCb=null,hashDone=false,ur=false;const PH={},gx={};
@@ -265,11 +288,19 @@ $('#qrx').onclick=()=>$('#qrm').classList.add('hidden');
 function openHash(){const m=location.hash.match(/^#plant-([A-Za-z0-9]+)$/);if(!m)return;const p=plants.find(q=>q.uid===m[1]);if(p){hashDone=true;select(p.id,true)}}
 addEventListener('hashchange',()=>{hashDone=false;openHash()});
 /* list, stats, CSV */
-function listView(){const sc=k=>plants.filter(p=>eff(p)===k).length,card=(l,n,c)=>`<div class="rounded-2xl p-3" style="background:rgba(255,255,255,.06);border:1px solid var(--line)"><div class="text-2xl serif" style="color:${c||'var(--tx)'}">${n}</div><div class="text-xs" style="color:var(--mut)">${l}</div></div>`;
- $('#lvs').innerHTML=`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">${card('Total plants',plants.length)}${card('Healthy',sc('healthy'),S.healthy.c)}${card('Needs water',sc('water'),S.water.c)}${card('Under treatment',sc('treatment'),S.treatment.c)}</div><div class="flex flex-wrap gap-2 mb-3">${Object.keys(G).map(k=>`<span class="chip">${G[k]} <span>${k}</span>: ${plants.filter(p=>p.cat===k).length}</span>`).join('')}</div>`;
- const m=plants.filter(visible);
- $('#lvt').innerHTML=m.length?`<table class="w-full text-sm" style="border-collapse:collapse"><thead><tr style="color:var(--mut);text-align:left"><th class="p-2">Name</th><th class="p-2">Type</th><th class="p-2">Zone</th><th class="p-2">Status</th><th class="p-2">Last watered</th></tr></thead><tbody>${m.map(p=>`<tr data-i="${p.id}" tabindex="0" style="cursor:pointer;border-top:1px solid var(--line)"><td class="p-2"><b>${p.n}</b>${p.nu?`<div style="direction:rtl;text-align:left">${p.nu}</div>`:''}</td><td class="p-2">${G[p.cat]} <span>${p.cat}</span></td><td class="p-2">${p.zone}</td><td class="p-2" style="color:${S[eff(p)].c}">\u25cf <span>${S[eff(p)].t}</span></td><td class="p-2">${p.wd}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut)">No plants match the current search and filters.</p>';
- $('#lvt').querySelectorAll('tr[data-i]').forEach(r=>{const go=()=>{$('#lv').classList.add('hidden');select(+r.dataset.i,true)};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
+let lvStatus='All',lvCat='All';
+function listView(presetStatus){
+ if(typeof presetStatus==='string'){lvStatus=presetStatus;lvCat='All'}
+ const sc=k=>plants.filter(p=>eff(p)===k).length;
+ const card=(key,l,n,c)=>{const a=lvStatus===key;return `<button type="button" data-st="${key}" aria-pressed="${a}" class="rounded-2xl p-3 text-left cursor-pointer transition" style="color:inherit;font:inherit;background:${a?'rgba(52,211,153,.18)':'rgba(255,255,255,.06)'};border:2px solid ${a?(c||'var(--ok)'):'var(--line)'}"><div class="text-2xl serif" style="color:${c||'var(--tx)'}">${n}</div><div class="text-xs" style="color:var(--mut)">${l}</div></button>`};
+ $('#lvs').innerHTML=`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">${card('All','Total plants',plants.length)}${card('healthy','Healthy',sc('healthy'),S.healthy.c)}${card('water','Needs water',sc('water'),S.water.c)}${card('treatment','Under treatment',sc('treatment'),S.treatment.c)}</div><div class="flex flex-wrap gap-2 mb-3"><button type="button" class="chip" data-cat="All" aria-pressed="${lvCat==='All'}">All: ${plants.length}</button>${Object.keys(G).map(k=>`<button type="button" class="chip" data-cat="${k}" aria-pressed="${lvCat===k}">${G[k]} <span>${k}</span>: ${plants.filter(p=>p.cat===k).length}</button>`).join('')}</div>`;
+ const m=plants.filter(p=>(lvStatus==='All'||eff(p)===lvStatus)&&(lvCat==='All'||p.cat===lvCat));
+ $('#lvt').innerHTML=m.length?`<table class="w-full text-sm" style="border-collapse:collapse"><thead><tr style="color:var(--mut);text-align:left"><th class="p-2">Name</th><th class="p-2">Type</th><th class="p-2">Zone</th><th class="p-2">Status</th><th class="p-2">Last watered</th><th class="p-2">Map</th></tr></thead><tbody>${m.map(p=>`<tr data-i="${p.id}" tabindex="0" style="cursor:pointer;border-top:1px solid var(--line)"><td class="p-2"><b>${p.n}</b>${p.nu?`<div style="direction:rtl;text-align:left">${p.nu}</div>`:''}</td><td class="p-2">${G[p.cat]} <span>${p.cat}</span></td><td class="p-2">${p.zone}</td><td class="p-2" style="color:${S[eff(p)].c}">\u25cf <span>${S[eff(p)].t}</span>${eff(p)==='treatment'&&p.tp?`<div class="text-xs" style="color:var(--mut)">${esc(p.tp).slice(0,70)}${p.tp.length>70?'…':''}</div>`:''}</td><td class="p-2">${p.wd}${dueIn(p)<=0?` <span style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</td><td class="p-2"><button type="button" class="chip go-pin" data-i="${p.id}">📍 Locate</button></td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut)">No plants match this status and type.</p>';
+ $('#lvs').querySelectorAll('button[data-st]').forEach(b=>{b.onclick=()=>{lvStatus=b.dataset.st;listView()}});
+ $('#lvs').querySelectorAll('button[data-cat]').forEach(b=>{b.onclick=()=>{lvCat=lvCat===b.dataset.cat?'All':b.dataset.cat;listView()}});
+ const go=i=>{$('#lv').classList.add('hidden');select(+i,true)};
+ $('#lvt').querySelectorAll('tr[data-i]').forEach(r=>{r.onclick=()=>go(r.dataset.i);r.onkeydown=e=>{if(e.key==='Enter'&&e.target===r)go(r.dataset.i)}});
+ $('#lvt').querySelectorAll('.go-pin').forEach(b=>{b.onclick=e=>{e.stopPropagation();go(b.dataset.i)}});
  $('#csvbox').classList.add('hidden');$('#lv').classList.remove('hidden')}
 const COLS=['uid','name','botanical','category','zone','location','status','moisture','sunlight','last_watered','water_every_days','left_pct','top_pct','description','ecology','urdu_name'];
 const qc=s=>{s=String(s==null?'':s);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -281,7 +312,7 @@ function importCSV(t){const rows=parseCSV(t.trim());if(rows.length<2)throw new E
   if(!o.n)return;const uid=g('uid').replace(/[^A-Za-z0-9]/g,''),ex=uid&&plants.find(p=>p.uid===uid);
   if(ex){Object.assign(ex,o);upd++}else{o.uid=uid||'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.log=[];plants.push(o);add++}});
  norm(plants);save();pins();return [add,upd]}
-$('#listBtn').onclick=listView;$('#lvx').onclick=()=>$('#lv').classList.add('hidden');
+$('#listBtn').onclick=()=>listView('All');$('#lvx').onclick=()=>$('#lv').classList.add('hidden');
 $('#csvx').onclick=()=>{$('#csvt').value=toCSV();$('#csvbox').classList.remove('hidden');$('#csvt').select();$('#csvmsg').textContent='Copy this text into a spreadsheet or save it as a .csv file to back it up.'};
 $('#csvi').onclick=()=>{$('#csvt').value='';$('#csvbox').classList.remove('hidden');$('#csvmsg').textContent='Paste CSV text or choose a file, then press Apply import. A row whose uid matches a plant updates it; other rows are added.'};
 $('#csvf').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{$('#csvt').value=String(r.result)};r.readAsText(f)}};
@@ -299,8 +330,19 @@ $('#gpa').onclick=()=>gpick('a');$('#gpb').onclick=()=>gpick('b');$('#gcancel').
 $('#gf').onsubmit=async e=>{e.preventDefault();if(!admin)return;const a=+$('#gla').value,b=+$('#gna').value,c=+$('#glb').value,d=+$('#gnb').value;
  if(!gx.a||!gx.b)return toast('Pick both points on the map first.');
  if(!(Math.abs(a-c)>1e-5&&Math.abs(b-d)>1e-5)||Math.abs(gx.a.x-gx.b.x)<5||Math.abs(gx.a.y-gx.b.y)<5)return toast('Choose two landmarks that are clearly apart on the map and in their coordinates.');
- const g={a:{x:gx.a.x,y:gx.a.y,lat:a,lng:b},b:{x:gx.b.x,y:gx.b.y,lat:c,lng:d}};if(!lsSet(LS_GEO,g))return toast('Not saved: this browser blocked or filled its storage.');geo=g;$('#gm').classList.add('hidden');toast('GPS calibration saved')};
+ const g={a:{x:gx.a.x,y:gx.a.y,lat:a,lng:b},b:{x:gx.b.x,y:gx.b.y,lat:c,lng:d}};if(!lsSet(LS_GEO,g))return toast('Not saved: this browser blocked or filled its storage.');geo=g;$('#gm').classList.add('hidden');saveGeo(g)};
 {const d=lsGet(LS_GEO);if(d&&d.a&&d.b&&isFinite(d.a.lat+d.b.lat+d.a.lng+d.b.lng))geo=d}
+/* calibration is shared from the server so every phone gets the same My location */
+async function saveGeo(g){
+  if(!admin||!adminPass){toast('GPS calibration saved on this device only. Log in as admin to share it.');return}
+  try{
+    const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({geo:g})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    toast('GPS calibration saved for everyone');
+  }catch(e){toast('Saved on this device, but could not share it: '+(e.message||'check connection'))}
+}
+(async()=>{try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)return;const c=await r.json(),g=c&&c.geo;
+  if(g&&g.a&&g.b&&isFinite(g.a.lat+g.b.lat+g.a.lng+g.b.lng)){geo=g;lsSet(LS_GEO,g)}}catch(e){}})();
 /* Urdu */
 const UD={'Visitor':'\u0632\u0627\u0626\u0631','Admin':'\u0645\u0646\u062a\u0638\u0645','Healthy':'\u0635\u062d\u062a \u0645\u0646\u062f','Needs water':'\u067e\u0627\u0646\u06cc \u062f\u0631\u06a9\u0627\u0631 \u06c1\u06d2','Under treatment':'\u0632\u06cc\u0631 \u0639\u0644\u0627\u062c','All types':'\u062a\u0645\u0627\u0645 \u0627\u0642\u0633\u0627\u0645','Trees':'\u062f\u0631\u062e\u062a','Shrubs':'\u062c\u06be\u0627\u0691\u06cc\u0627\u06ba','Medicinal':'\u0627\u062f\u0648\u06cc\u0627\u062a\u06cc','Flowering':'\u067e\u06be\u0648\u0644\u062f\u0627\u0631','Any health':'\u06a9\u0648\u0626\u06cc \u0628\u06be\u06cc \u062d\u0627\u0644\u062a','Zone':'\u0639\u0644\u0627\u0642\u06c1','Location':'\u0645\u0642\u0627\u0645','Last watered':'\u0622\u062e\u0631\u06cc \u0628\u0627\u0631 \u067e\u0627\u0646\u06cc','Sunlight':'\u062f\u06be\u0648\u067e','Map point':'\u0646\u0642\u0634\u06d2 \u067e\u0631 \u0645\u0642\u0627\u0645','Soil moisture':'\u0645\u0679\u06cc \u06a9\u06cc \u0646\u0645\u06cc','About this plant':'\u0627\u0633 \u067e\u0648\u062f\u06d2 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Why it matters':'\u06cc\u06c1 \u06a9\u06cc\u0648\u06ba \u0627\u06c1\u0645 \u06c1\u06d2','Care log':'\u0646\u06af\u06c1\u062f\u0627\u0634\u062a \u06a9\u0627 \u0631\u06cc\u06a9\u0627\u0631\u0688','No care recorded yet.':'\u0627\u0628\u06be\u06cc \u06a9\u0648\u0626\u06cc \u0631\u06cc\u06a9\u0627\u0631\u0688 \u0646\u06c1\u06cc\u06ba','Full sun':'\u067e\u0648\u0631\u06cc \u062f\u06be\u0648\u067e','Partial shade':'\u062c\u0632\u0648\u06cc \u0633\u0627\u06cc\u06c1','Shade':'\u0633\u0627\u06cc\u06c1','Change status':'\u062d\u0627\u0644\u062a \u062a\u0628\u062f\u06cc\u0644 \u06a9\u0631\u06cc\u06ba','Overdue for water':'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u0645\u0642\u0631\u0631\u06c1 \u0645\u062f\u062a \u06af\u0632\u0631 \u06af\u0626\u06cc','\uff0b Add a New Plant':'\uff0b \u0646\u06cc\u0627 \u067e\u0648\u062f\u0627 \u0634\u0627\u0645\u0644 \u06a9\u0631\u06cc\u06ba','\ud83d\udccb List & stats':'\ud83d\udccb \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','\ud83d\udccd My location':'\ud83d\udccd \u0645\u06cc\u0631\u0627 \u0645\u0642\u0627\u0645','\ud83d\udef0 Satellite view':'\ud83d\udef0 \u0633\u06cc\u0679\u0644\u0627\u0626\u0679 \u0645\u0646\u0638\u0631','\ud83d\uddfa Illustrated map':'\ud83d\uddfa \u062a\u0635\u0648\u06cc\u0631\u06cc \u0646\u0642\u0634\u06c1','\ud83d\udd12 Admin login':'\ud83d\udd12 \u0645\u0646\u062a\u0638\u0645 \u0644\u0627\u06af \u0627\u0646','\ud83d\udee1 Admin \u00b7 Log out':'\ud83d\udee1 \u0645\u0646\u062a\u0638\u0645 \u00b7 \u0644\u0627\u06af \u0622\u0626\u0679','Plant list & stats':'\u067e\u0648\u062f\u0648\u06ba \u06a9\u06cc \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','Total plants':'\u06a9\u0644 \u067e\u0648\u062f\u06d2','Name':'\u0646\u0627\u0645','Type':'\u0642\u0633\u0645','Status':'\u062d\u0627\u0644\u062a','\u2713 Edit':'','\u270e Edit':'\u270e \u062a\u0631\u0645\u06cc\u0645','\ud83d\uddd1 Remove':'\ud83d\uddd1 \u062d\u0630\u0641 \u06a9\u0631\u06cc\u06ba','\u25a6 QR code':'\u25a6 \u06a9\u06cc\u0648 \u0622\u0631 \u06a9\u0648\u0688','\ud83d\udca7 Mark as watered today':'\ud83d\udca7 \u0622\u062c \u067e\u0627\u0646\u06cc \u062f\u06cc\u0627 \u06af\u06cc\u0627','Close':'\u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba'};
 const orig=new WeakMap();
@@ -347,3 +389,191 @@ $('#ctrlTgl').onclick=()=>setCtl($('#ctrlBody').classList.contains('off'));
 setHdr(!isMob());setCtl(!isMob());
 roleUI();
 filters();pins();fit();
+
+/* printable QR label sheet (admin) */
+function qrSheet(){
+  const cells=plants.map(p=>{const qr=qrcode(0,'M');qr.addData(BASE+'#plant-'+p.uid);qr.make();
+    return `<div class="qrl"><div class="qrc">${qr.createSvgTag({scalable:true})}</div><b>${p.n}</b><i>${p.b}</i><span>${p.zone}</span></div>`}).join('');
+  $('#qrsheet').innerHTML=`<div class="qrbar"><b>QR labels (${plants.length})</b><span>Scan opens the plant page</span><button class="btn" id="qrprint">🖨 Print</button><button class="btn alt" id="qrclose">Close</button></div><div class="qrgrid">${cells||'<p>No plants yet.</p>'}</div>`;
+  $('#qrsheet').classList.remove('off');
+  $('#qrprint').onclick=()=>window.print();
+  $('#qrclose').onclick=()=>$('#qrsheet').classList.add('off');
+}
+$('#qrp').onclick=()=>{$('#lv').classList.add('hidden');qrSheet()};
+
+/* ---------- campus map editor (admin): grass, roads, buildings, labels ---------- */
+var ME={on:false,tool:null,sel:null,pts:[],els:[],saved:'[]',dirty:false,loaded:false};
+const MEMIN={grass:3,building:3,road:2,label:1},MEICON={grass:'🌱',road:'🛣',building:'🏢',label:'🏷'},MEFILLS=['tr','cr','st','or','pl','dr','fg','fr','wt','sa','hg','pk'],
+ MEGSTROKE={wt:'#3f8fb5',sa:'#b9a878',pk:'#6a6f6c',fg:'#2a5a36',fr:'#2a1c16',hg:'#17482a'},
+ MEB={acad:['#d9ddd8','#8e948f'],house:['#e6e1d3','#9b9686'],mosque:['#cfe8d6','#5f9a74'],lab:['#6db6e0','#c7e4f4'],gh:['#a8e0c0','#e8fff0'],sports:['#e8c9a0','#a67c4a'],shed:['#b9a58a','#7d6a52'],tank:['#9fb59f','#6c8270']},
+ MER={main:{c:'#555d5a',f:'#c4cac5',w:13,mid:1},street:{c:'#555d5a',f:'#c4cac5',w:9},lane:{c:'#6a726e',f:'#d3d8d3',w:6},foot:{c:'#b9a878',f:'#ece3c6',w:4},cycle:{c:'#8a4a45',f:'#d98a80',w:5},dirt:{c:'#7a5a40',f:'#a98562',w:6},canal:{c:'#2f6f8f',f:'#5db3d6',w:7}};
+const meN=n=>Math.round(n*10)/10;
+function meAnchor(el){
+  const p=el.pts.map(q=>[+q[0],+q[1]]);
+  if(el.type==='label')return p[0];
+  if(el.type==='road'){
+    let tot=0;for(let i=1;i<p.length;i++)tot+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+    let h=tot/2;
+    for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(h<=d&&d>0){const t=h/d;return[p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}h-=d}
+    return p[0];
+  }
+  return[p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length];
+}
+function renderCustom(){
+  const g=$('#custom-map'),lb=$('#custom-labels');if(!g||!lb)return;
+  let s='';
+  ME.els.forEach(el=>{
+    const d='M'+el.pts.map(q=>(+q[0])+' '+(+q[1])).join('L');
+    if(el.type==='grass'){const f=MEFILLS.includes(el.fill)?el.fill:'st';s+=`<path d="${d}Z" fill="url(#${f})" stroke="${MEGSTROKE[f]||'#2a5a36'}" stroke-width="1.2" stroke-linejoin="round"/>`}
+    else if(el.type==='building'){const[f,k]=MEB[el.bs]||MEB.acad;s+=`<path d="${d}Z" fill="${f}" stroke="${k}" stroke-width="1.4" stroke-linejoin="round"/>`}
+    else if(el.type==='road'){const st=MER[el.rs]||MER.street,w=Math.min(30,Math.max(2,+el.w||st.w));s+=`<path d="${d}" fill="none" stroke="${st.c}" stroke-width="${w+4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${st.f}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`+(st.mid?`<path d="${d}" fill="none" stroke="#f2d46b" stroke-width="1.3" stroke-dasharray="8 6" stroke-linejoin="round"/>`:'')}
+  });
+  g.innerHTML=s;lb.innerHTML='';
+  ME.els.forEach(el=>{if(!el.name)return;const[x,y]=meAnchor(el),l=document.createElement('div');l.className='ml';l.textContent=el.name;l.dataset.x=x/W*100;l.dataset.y=y/H*100;lb.appendChild(l)});
+  refreshPosNodes();place();
+}
+function meHint(){
+  const n=ME.pts.length,m=MEMIN[ME.tool];
+  $('#meHint').textContent=!ME.tool?'Tap a shape on the map to select it (then delete it), or pick a tool above to draw.':ME.tool==='label'?'Type a name, then tap the map to place the label.':`Tap points on the map (${n} placed, need ${m}+), then press Finish.${ME.tool==='road'?'':' The shape closes automatically.'}`;
+}
+function meDraw(){
+  const g=$('#me-draft');if(!g)return;const p=ME.pts;let s='';
+  const sel=ME.els.find(e=>e.id===ME.sel);
+  if(sel){
+    const d='M'+sel.pts.map(q=>(+q[0])+' '+(+q[1])).join('L');
+    if(sel.type==='label'){const[x,y]=meAnchor(sel);s+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#fbbf24" stroke-width="3"/>`}
+    else if(sel.type==='road')s+=`<path d="${d}" fill="none" stroke="rgba(251,191,36,.7)" stroke-width="${(+sel.w||9)+9}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else s+=`<path d="${d}Z" fill="rgba(251,191,36,.2)" stroke="#fbbf24" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  if(p.length>1){const closed=ME.tool==='grass'||ME.tool==='building';s+=`<path d="M${p.map(q=>q[0]+' '+q[1]).join('L')}${closed?'Z':''}" fill="${closed?'rgba(255,255,255,.22)':'none'}" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>`}
+  p.forEach((q,i)=>{s+=`<circle cx="${q[0]}" cy="${q[1]}" r="${i?4:6}" fill="${i?'#fbbf24':'#34d399'}" stroke="#04120d" stroke-width="1.5"/>`});
+  g.innerHTML=s;meHint();
+  const box=$('#meSelBox');if(box){box.classList.toggle('off',!sel);if(sel)$('#meSelTxt').textContent=MEICON[sel.type]+' '+(sel.name||sel.type)+' selected'}
+}
+function meDirty(){$('#meDirty').textContent=ME.dirty?'● Unsaved changes':'All changes saved'}
+function meAdd(el){el.id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);ME.els.push(el);ME.dirty=true;renderCustom();meList();meDirty()}
+function meHit(x,y){
+  const k=Math.max(.5,10/Math.max(v.s,.3));
+  for(let i=ME.els.length-1;i>=0;i--){
+    const el=ME.els[i],p=el.pts.map(q=>[+q[0],+q[1]]);
+    if(el.type==='label'){if(Math.hypot(x-p[0][0],y-p[0][1])<=k*1.6)return el.id}
+    else if(el.type==='road'){const r=(+el.w||9)/2+2+k/2;for(let j=1;j<p.length;j++){const[ax,ay]=p[j-1],[bx,by]=p[j],dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l2));if(Math.hypot(x-(ax+t*dx),y-(ay+t*dy))<=r)return el.id}}
+    else{let c=false;for(let a=0,b=p.length-1;a<p.length;b=a++){if((p[a][1]>y)!==(p[b][1]>y)&&x<(p[b][0]-p[a][0])*(y-p[a][1])/(p[b][1]-p[a][1])+p[a][0])c=!c}if(c)return el.id}
+  }
+  return null;
+}
+function meClick(x,y){
+  x=meN(Math.min(W,Math.max(0,x)));y=meN(Math.min(H,Math.max(0,y)));
+  if(!ME.tool){ME.sel=meHit(x,y);meDraw();return}
+  if(ME.tool==='label'){
+    const nm=esc($('#meName').value.trim());
+    if(!nm){toast('Type a name for the label first');$('#meName').focus();return}
+    meAdd({type:'label',name:nm,pts:[[x,y]]});$('#meName').value='';return;
+  }
+  ME.pts.push([x,y]);meDraw();
+}
+function meDelete(id){
+  const i=ME.els.findIndex(e=>e.id===id);if(i<0)return;
+  ME.els.splice(i,1);if(ME.sel===id)ME.sel=null;
+  ME.dirty=true;renderCustom();meList();meDirty();meDraw();toast('Deleted. Press Save map to keep this change.');
+}
+function meFinish(){
+  const t=ME.tool;if(t==='label')return;
+  if(ME.pts.length<MEMIN[t]){toast('Place at least '+MEMIN[t]+' points first');return}
+  const el={type:t,name:esc($('#meName').value.trim()),pts:ME.pts.slice()};
+  if(t==='grass')el.fill=$('#meFill').value;
+  if(t==='building')el.bs=$('#meB').value;
+  if(t==='road'){el.rs=$('#meR').value;el.w=Math.min(30,Math.max(2,Math.round(MER[el.rs].w*(+$('#meW').value||1)*10)/10))}
+  ME.pts=[];$('#meName').value='';meAdd(el);meTool(null);toast('Shape added. Press Save map to keep it.');
+}
+function meTool(t){
+  if(t&&t===ME.tool)t=null;
+  ME.tool=t;ME.pts=[];if(t)ME.sel=null;
+  document.querySelectorAll('#meTools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  $('#meFillBox').classList.toggle('off',t!=='grass');
+  $('#meBBox').classList.toggle('off',t!=='building');
+  $('#meRBox').classList.toggle('off',t!=='road');
+  $('#meWBox').classList.toggle('off',t!=='road');
+  const draw=t==='grass'||t==='road'||t==='building';
+  $('#meFinish').classList.toggle('off',!draw);$('#meUndo').classList.toggle('off',!draw);$('#meCancel').classList.remove('off');
+  vp.classList.toggle('meing',!!t);
+  meDraw();
+}
+function meList(){
+  const L=$('#meList');$('#meCount').textContent=ME.els.length;
+  L.innerHTML=ME.els.length?'':'<span style="color:var(--mut)">Nothing placed yet.</span>';
+  ME.els.forEach((el,i)=>{
+    const r=document.createElement('div');r.className='mrow';
+    const ic=document.createElement('span');ic.className='ic';ic.textContent=MEICON[el.type];
+    const inp=document.createElement('input');inp.value=el.name||'';inp.placeholder=el.type+' '+(i+1);inp.maxLength=60;inp.setAttribute('aria-label','Name of '+el.type+' '+(i+1));
+    inp.oninput=()=>{el.name=esc(inp.value.trim());ME.dirty=true;renderCustom();meDirty()};
+    const go=document.createElement('button');go.type='button';go.textContent='🎯';go.style.color='var(--tx)';go.setAttribute('aria-label','Show on map');
+    go.onclick=()=>{ME.sel=el.id;meDraw();meList();const[x,y]=meAnchor(el);flyTo(x/W*100,y/H*100,2)};
+    const del=document.createElement('button');del.type='button';del.textContent='🗑';del.setAttribute('aria-label','Delete');
+    del.onclick=()=>meDelete(el.id);
+    if(el.id===ME.sel)r.style.background='rgba(251,191,36,.15)';r.append(ic,inp,go,del);L.appendChild(r);
+  });
+}
+async function meSave(){
+  if(!admin||!adminPass){toast('Log in as admin to save the map');return}
+  const b=$('#meSave');b.disabled=true;
+  if(!ME.loaded){
+    const why=await meLoad(true);
+    if(!ME.loaded){toast(why);b.disabled=false;return}
+  }
+  try{
+    const r=await fetch('/api/map',{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({elements:ME.els})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Save failed ('+r.status+')');
+    ME.els=Array.isArray(j.elements)?j.elements:ME.els;ME.saved=JSON.stringify(ME.els);ME.dirty=false;ME.sel=null;
+    renderCustom();meList();meDirty();meDraw();toast('Map saved');
+  }catch(e){toast('Not saved: '+((e&&e.message)||'could not reach the server'))}
+  b.disabled=false;
+}
+function meOpen(){
+  if(!admin)return;
+  closePanel();if(adding)tb.click();
+  if($('#art').style.display==='none')$('#mapMode').click();
+  ME.on=true;document.body.classList.add('me-on');vp.classList.add('meing');
+  $('#mePanel').classList.remove('off');meTool(ME.tool);meList();meDirty();
+}
+function meClose(forced){
+  if(!ME||!ME.on)return;
+  if(ME.dirty){
+    if(!forced&&!confirm('Discard unsaved map changes? Shapes you have not saved will be removed, and deleted shapes will come back.'))return;
+    ME.els=JSON.parse(ME.saved);ME.dirty=false;renderCustom();
+  }
+  ME.on=false;ME.pts=[];ME.sel=null;ME.tool=null;meDraw();
+  document.body.classList.remove('me-on');vp.classList.remove('meing');$('#mePanel').classList.add('off');
+}
+$('#mapEdBtn').onclick=()=>ME.on?meClose():meOpen();
+$('#meClose').onclick=()=>meClose();
+$('#meSave').onclick=meSave;
+$('#meFinish').onclick=meFinish;
+$('#meUndo').onclick=()=>{ME.pts.pop();meDraw()};
+$('#meCancel').onclick=()=>{
+  if(ME.pts.length){ME.pts=[];meDraw();toast('Drawing cancelled');return}
+  const keep=new Set(JSON.parse(ME.saved).map(e=>e.id)),n=ME.els.filter(e=>!keep.has(e.id)).length;
+  if(!n){toast('Nothing to cancel');return}
+  ME.els=ME.els.filter(e=>keep.has(e.id));
+  if(ME.sel&&!ME.els.some(e=>e.id===ME.sel))ME.sel=null;
+  ME.dirty=JSON.stringify(ME.els)!==ME.saved;
+  renderCustom();meList();meDirty();meDraw();toast(n+(n===1?' unsaved shape':' unsaved shapes')+' cancelled');
+};
+$('#meSelDel').onclick=()=>{if(ME.sel)meDelete(ME.sel)};
+document.querySelectorAll('#meTools button').forEach(b=>b.onclick=()=>meTool(b.dataset.t));
+addEventListener('beforeunload',e=>{if(ME.dirty){e.preventDefault();e.returnValue=''}});
+/* Loads the saved map. Returns an error message (or '' on success). A failed load blocks saving, so a bad connection can never wipe the saved map. */
+async function meLoad(keepEdits){
+  try{
+    const r=await fetch('/api/map',{cache:'no-store'});
+    if(r.status===404)return'The server has no /api/map route. Replace server.js with the new version and restart Node.';
+    if(!r.ok)return'Could not load the map from the server (error '+r.status+').';
+    const j=await r.json();
+    if(!j||!Array.isArray(j.elements))return'The server sent an unexpected map response.';
+    ME.saved=JSON.stringify(j.elements);
+    if(!keepEdits||!ME.dirty){ME.els=j.elements;ME.dirty=false;renderCustom();if(ME.on){meList();meDirty()}}
+    ME.loaded=true;return'';
+  }catch(e){return'Could not reach the server to load the map. Check your connection.'}
+}
+meLoad();
