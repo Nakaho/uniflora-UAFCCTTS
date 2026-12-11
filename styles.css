@@ -82,3 +82,8 @@ body.me-on #mePanel~div.absolute.left-3{display:none}
 .mrow input{padding:5px 8px;font-size:13px}
 .mrow .ic{flex:none;width:22px;text-align:center}
 .mrow button{flex:none;background:none;border:0;color:var(--bad);cursor:pointer;font-size:16px;padding:4px}
+#mePanel.min{width:auto;max-height:none;overflow:visible;padding:8px 10px}
+#mePanel.min>*:not(:first-child):not(#meDrawBtns):not(#meSaveRow){display:none!important}
+#mePanel.min>:first-child{margin-bottom:6px;gap:12px}
+#mePanel.min #meDrawBtns,#mePanel.min #meSaveRow{margin-bottom:6px}
+#mePanel.min #meDirty{display:none}

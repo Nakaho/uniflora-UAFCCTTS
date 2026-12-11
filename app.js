@@ -548,6 +548,7 @@ function meClose(forced){
 }
 $('#mapEdBtn').onclick=()=>ME.on?meClose():meOpen();
 $('#meClose').onclick=()=>meClose();
+$('#meMin').onclick=()=>{const m=$('#mePanel').classList.toggle('min'),b=$('#meMin');b.textContent=m?'▲':'▼';b.setAttribute('aria-expanded',!m);b.setAttribute('aria-label',m?'Expand map editor':'Minimize map editor')};
 $('#meSave').onclick=meSave;
 $('#meFinish').onclick=meFinish;
 $('#meUndo').onclick=()=>{ME.pts.pop();meDraw()};

@@ -37,7 +37,7 @@
 <aside id="panel" class="glass" aria-live="polite"></aside>
 
 <div id="mePanel" class="glass off" role="dialog" aria-label="Map editor" style="position:absolute;z-index:36;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:310px;max-width:calc(100% - 24px);max-height:62%;overflow:auto;border-radius:18px;padding:12px;background:rgba(8,32,24,.95)">
-  <div class="flex justify-between items-center mb-2"><b class="serif">✏️ Map editor</b><button class="ctl" id="meClose" aria-label="Close map editor" style="width:32px;height:32px;font-size:15px">✕</button></div>
+  <div class="flex justify-between items-center mb-2"><b class="serif">✏️ Map editor</b><span class="flex gap-1"><button class="ctl" id="meMin" aria-label="Minimize map editor" aria-expanded="true" style="width:32px;height:32px;font-size:15px">▼</button><button class="ctl" id="meClose" aria-label="Close map editor" style="width:32px;height:32px;font-size:15px">✕</button></span></div>
   <div class="flex flex-wrap gap-2 mb-2" id="meTools"><button type="button" class="chip" data-t="grass" aria-pressed="false">🌱 Grass</button><button type="button" class="chip" data-t="road" aria-pressed="false">🛣 Road</button><button type="button" class="chip" data-t="building" aria-pressed="false">🏢 Building</button><button type="button" class="chip" data-t="label" aria-pressed="false">🏷 Label</button></div>
   <div class="grid grid-cols-2 gap-2 mb-2">
     <div class="col-span-2"><label for="meName">Name</label><input id="meName" maxlength="60" placeholder="e.g. Cricket ground"></div>
@@ -49,7 +49,7 @@
   <p id="meHint" class="text-xs mt-0 mb-2" style="color:var(--mut)" role="status"></p>
   <div id="meSelBox" class="off flex items-center gap-2 mb-3"><span id="meSelTxt" class="text-sm flex-1"></span><button type="button" class="btn alt text-sm" id="meSelDel" style="color:var(--bad)">🗑 Delete</button></div>
   <div class="flex flex-wrap gap-2 mb-3" id="meDrawBtns"><button type="button" class="btn text-sm" id="meFinish">✓ Finish shape</button><button type="button" class="btn alt text-sm" id="meUndo">↶ Undo point</button><button type="button" class="btn alt text-sm" id="meCancel">✕ Cancel drawing</button></div>
-  <div class="flex items-center gap-2 mb-2"><button type="button" class="btn" id="meSave">💾 Save map</button><span id="meDirty" class="text-xs" style="color:var(--mut)"></span></div>
+  <div id="meSaveRow" class="flex items-center gap-2 mb-2"><button type="button" class="btn" id="meSave">💾 Save map</button><span id="meDirty" class="text-xs" style="color:var(--mut)"></span></div>
   <h3 class="serif text-sm m-0 mb-1">Placed items (<span id="meCount">0</span>)</h3>
   <div id="meList" class="text-sm"></div>
 </div>
