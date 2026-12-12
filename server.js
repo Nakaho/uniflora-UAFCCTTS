@@ -19,6 +19,8 @@ const KEEP_BACKUPS = 20;
 const KEEP_DELETED_PHOTOS = 50;
 const MAX_PHOTOS = 12; // photos per plant / field
 const photoFile = (uid, n) => path.join(PHOTOS_DIR, n === 1 ? uid + '.jpg' : `${uid}.${n}.jpg`);
+// version stamp of a photo = its file time; it goes into the URL (?v=...) so a replaced photo gets a new URL
+function photoVer(uid, n) { try { return Math.round(fs.statSync(photoFile(uid, n)).mtimeMs); } catch { return 0; } }
 function photoSlots(uid) {
   const out = [];
   for (let n = 1; n <= MAX_PHOTOS; n++) if (fs.existsSync(photoFile(uid, n))) out.push(n);
@@ -64,7 +66,36 @@ const MIME = {
   '.svg': 'image/svg+xml'
 };
 
+/* ---------- browser caching ----------
+   no-cache = the browser may keep a copy but must ask the server first; an unchanged file
+   comes back as a tiny "304 Not Modified" (ETag), so edits show up immediately and nothing is re-downloaded. */
+const APP_MAX_AGE_SECONDS = 0;   // app.js + styles.css: 0 = always check (best while you are still editing); try 3600 once stable
+const LIB_MAX_AGE_SECONDS = 86400; // qrcode.js and static images: 1 day
+const CACHE_HTML = 'no-cache';
+const CACHE_APP = APP_MAX_AGE_SECONDS > 0 ? `public, max-age=${APP_MAX_AGE_SECONDS}` : 'no-cache';
+const CACHE_LIB = `public, max-age=${LIB_MAX_AGE_SECONDS}`;
+const CACHE_API = 'no-cache';
+const CACHE_PHOTO_VERSIONED = 'public, max-age=31536000, immutable'; // URL carries ?v=<file time>, so it can never be stale
+function staticCacheControl(rel) {
+  const f = path.basename(rel).toLowerCase();
+  if (f === 'index.html') return CACHE_HTML;
+  if (f === 'app.js' || f === 'styles.css') return CACHE_APP;
+  if (f === 'qrcode.js' || /\.(jpe?g|png|webp|ico|svg)$/.test(f)) return CACHE_LIB;
+  return 'no-cache';
+}
+const etagMatches = (req, etag) => String(req.headers['if-none-match'] || '').split(',').some(t => t.trim() === etag || t.trim() === 'W/' + etag || 'W/' + t.trim() === etag);
+const fileEtag = st => `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+
 /* ---------- helpers ---------- */
+// JSON for GET requests: revalidated with an ETag so an unchanged answer costs a 304 instead of the whole body
+function sendJsonCached(req, res, data) {
+  const body = JSON.stringify(data);
+  const etag = 'W/"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
+  const headers = { 'Cache-Control': CACHE_API, ETag: etag };
+  if (etagMatches(req, etag)) { res.writeHead(304, headers); return res.end(); }
+  res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(body);
+}
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
@@ -221,9 +252,9 @@ function handleRequest(req, res) {
   /* plants */
   if (urlPath === '/api/plants' && req.method === 'GET') {
     return fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
-      if (err) return sendJson(res, 200, []);
+      if (err) return sendJsonCached(req, res, []);
       try {
-        sendJson(res, 200, JSON.parse(raw));
+        sendJsonCached(req, res, JSON.parse(raw));
       } catch {
         sendJson(res, 500, { error: 'Invalid plants.json. Restore a copy from the backups folder.' });
       }
@@ -255,8 +286,8 @@ function handleRequest(req, res) {
   /* shared settings (GPS calibration) */
   if (urlPath === '/api/config' && req.method === 'GET') {
     return fs.readFile(CONFIG_FILE, 'utf8', (err, raw) => {
-      if (err) return sendJson(res, 200, {});
-      try { sendJson(res, 200, JSON.parse(raw)); } catch { sendJson(res, 200, {}); }
+      if (err) return sendJsonCached(req, res, {});
+      try { sendJsonCached(req, res, JSON.parse(raw)); } catch { sendJson(res, 200, {}); }
     });
   }
 
@@ -279,8 +310,8 @@ function handleRequest(req, res) {
   /* campus map layout */
   if (urlPath === '/api/map' && req.method === 'GET') {
     return fs.readFile(MAP_FILE, 'utf8', (err, raw) => {
-      if (err) return sendJson(res, 200, { elements: [] });
-      try { sendJson(res, 200, JSON.parse(raw)); } catch { sendJson(res, 200, { elements: [] }); }
+      if (err) return sendJsonCached(req, res, { elements: [] });
+      try { sendJsonCached(req, res, JSON.parse(raw)); } catch { sendJson(res, 200, { elements: [] }); }
     });
   }
 
@@ -315,15 +346,32 @@ function handleRequest(req, res) {
     if (slot !== null && (slot < 1 || slot > MAX_PHOTOS)) return sendJson(res, 400, { error: 'Invalid photo number' });
 
     if (req.method === 'GET') {
-      if (sub === 'list') return sendJson(res, 200, { slots: photoSlots(uid), max: MAX_PHOTOS });
+      if (sub === 'list') {
+        const slots = photoSlots(uid), v = {};
+        slots.forEach(k => { v[k] = photoVer(uid, k); });
+        return sendJsonCached(req, res, { slots, max: MAX_PHOTOS, v });
+      }
       const n = slot || photoSlots(uid)[0] || 1;
-      return fs.readFile(photoFile(uid, n), (err, buf) => {
-        if (err) {
-          res.writeHead(404);
+      const file = photoFile(uid, n);
+      return fs.stat(file, (serr, st) => {
+        if (serr) {
+          res.writeHead(404, { 'Cache-Control': 'no-store' });
           return res.end('No photo');
         }
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache' });
-        res.end(buf);
+        // ?v=<file time> that matches the current file -> safe to keep for a year; anything else must be re-checked
+        const asked = new URLSearchParams((req.url.split('?')[1]) || '').get('v');
+        const versioned = slot !== null && asked !== null && asked === String(Math.round(st.mtimeMs));
+        const etag = fileEtag(st);
+        const headers = { 'Cache-Control': versioned ? CACHE_PHOTO_VERSIONED : 'no-cache', ETag: etag, 'Last-Modified': st.mtime.toUTCString() };
+        if (etagMatches(req, etag)) { res.writeHead(304, headers); return res.end(); }
+        fs.readFile(file, (err, buf) => {
+          if (err) {
+            res.writeHead(404, { 'Cache-Control': 'no-store' });
+            return res.end('No photo');
+          }
+          res.writeHead(200, { ...headers, 'Content-Type': 'image/jpeg' });
+          res.end(buf);
+        });
       });
     }
 
@@ -345,7 +393,7 @@ function handleRequest(req, res) {
             if (n === null) return sendJson(res, 400, { error: 'Photo limit reached (' + MAX_PHOTOS + ' per item)' });
           }
           writeAtomic(photoFile(uid, n), buf);
-          sendJson(res, 200, { ok: true, n, url: `/api/photos/${uid}/${n}?t=${Date.now()}` });
+          sendJson(res, 200, { ok: true, n, url: `/api/photos/${uid}/${n}?v=${photoVer(uid, n)}` });
         } catch (e) {
           sendJson(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : 'Failed to save photo' });
         }
@@ -384,14 +432,23 @@ function handleRequest(req, res) {
     return res.end('Not found');
   }
 
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
+  fs.stat(filePath, (serr, st) => {
+    if (serr || !st.isFile()) {
       res.writeHead(404);
       return res.end('Not found');
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-    res.end(req.method === 'HEAD' ? undefined : content);
+    const etag = fileEtag(st);
+    const headers = { 'Cache-Control': staticCacheControl(rel), ETag: etag, 'Last-Modified': st.mtime.toUTCString(), 'X-Content-Type-Options': 'nosniff' };
+    if (etagMatches(req, etag)) { res.writeHead(304, headers); return res.end(); }
+    fs.readFile(filePath, (err, content) => {
+      if (err) {
+        res.writeHead(404);
+        return res.end('Not found');
+      }
+      res.writeHead(200, { ...headers, 'Content-Type': MIME[ext] });
+      res.end(req.method === 'HEAD' ? undefined : content);
+    });
   });
 }
 
