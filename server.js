@@ -17,6 +17,13 @@ const DELETED_PHOTOS_DIR = path.join(BACKUP_DIR, 'deleted-photos');
 const MAP_BACKUP_DIR = path.join(BACKUP_DIR, 'map');
 const KEEP_BACKUPS = 20;
 const KEEP_DELETED_PHOTOS = 50;
+const MAX_PHOTOS = 12; // photos per plant / field
+const photoFile = (uid, n) => path.join(PHOTOS_DIR, n === 1 ? uid + '.jpg' : `${uid}.${n}.jpg`);
+function photoSlots(uid) {
+  const out = [];
+  for (let n = 1; n <= MAX_PHOTOS; n++) if (fs.existsSync(photoFile(uid, n))) out.push(n);
+  return out;
+}
 
 /* ---------- secrets: environment variable or a .env file (never served) ---------- */
 function loadDotEnv() {
@@ -296,15 +303,21 @@ function handleRequest(req, res) {
     });
   }
 
-  /* photos */
+  /* photos: several per plant. Slot 1 is <uid>.jpg (so existing photos keep working); slots 2 and up are <uid>.<n>.jpg */
   if (urlPath.startsWith('/api/photos/')) {
-    let uid;
-    try { uid = decodeURIComponent(urlPath.slice('/api/photos/'.length)).replace(/[^A-Za-z0-9_-]/g, ''); } catch { uid = ''; }
+    let parts;
+    try { parts = urlPath.slice('/api/photos/'.length).split('/').map(decodeURIComponent); } catch { parts = []; }
+    const uid = (parts[0] || '').replace(/[^A-Za-z0-9_-]/g, '');
     if (!uid) return sendJson(res, 400, { error: 'Invalid plant id' });
-    const photoPath = path.join(PHOTOS_DIR, uid + '.jpg');
+    const sub = parts[1];
+    if (parts.length > 2 || (sub !== undefined && sub !== 'list' && !/^\d{1,2}$/.test(sub))) return sendJson(res, 400, { error: 'Invalid photo' });
+    const slot = (sub === undefined || sub === 'list') ? null : parseInt(sub, 10);
+    if (slot !== null && (slot < 1 || slot > MAX_PHOTOS)) return sendJson(res, 400, { error: 'Invalid photo number' });
 
     if (req.method === 'GET') {
-      return fs.readFile(photoPath, (err, buf) => {
+      if (sub === 'list') return sendJson(res, 200, { slots: photoSlots(uid), max: MAX_PHOTOS });
+      const n = slot || photoSlots(uid)[0] || 1;
+      return fs.readFile(photoFile(uid, n), (err, buf) => {
         if (err) {
           res.writeHead(404);
           return res.end('No photo');
@@ -325,8 +338,14 @@ function handleRequest(req, res) {
           if (!buf.length || buf.length > 5 * 1024 * 1024) {
             return sendJson(res, 400, { error: 'Image too large or empty' });
           }
-          writeAtomic(photoPath, buf);
-          sendJson(res, 200, { ok: true, url: `/api/photos/${uid}?t=${Date.now()}` });
+          let n = slot;
+          if (n === null) {
+            const used = new Set(photoSlots(uid));
+            for (let k = 1; k <= MAX_PHOTOS; k++) if (!used.has(k)) { n = k; break; }
+            if (n === null) return sendJson(res, 400, { error: 'Photo limit reached (' + MAX_PHOTOS + ' per item)' });
+          }
+          writeAtomic(photoFile(uid, n), buf);
+          sendJson(res, 200, { ok: true, n, url: `/api/photos/${uid}/${n}?t=${Date.now()}` });
         } catch (e) {
           sendJson(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : 'Failed to save photo' });
         }
@@ -335,13 +354,14 @@ function handleRequest(req, res) {
 
     if (req.method === 'DELETE') {
       if (!adminGate(req, res)) return;
-      // move to backups instead of destroying it
-      try {
-        if (fs.existsSync(photoPath)) {
-          fs.renameSync(photoPath, path.join(DELETED_PHOTOS_DIR, `${uid}-${stamp()}.jpg`));
-          prune(DELETED_PHOTOS_DIR, KEEP_DELETED_PHOTOS);
-        }
-      } catch (e) { /* ignore */ }
+      // move to backups instead of destroying; no photo number = remove every photo of this item
+      const targets = slot !== null ? [slot] : photoSlots(uid);
+      targets.forEach(n => {
+        try {
+          if (fs.existsSync(photoFile(uid, n))) fs.renameSync(photoFile(uid, n), path.join(DELETED_PHOTOS_DIR, `${uid}-${n}-${stamp()}.jpg`));
+        } catch (e) { /* ignore */ }
+      });
+      prune(DELETED_PHOTOS_DIR, KEEP_DELETED_PHOTOS);
       return sendJson(res, 200, { ok: true });
     }
 

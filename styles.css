@@ -87,3 +87,17 @@ body.me-on #mePanel~div.absolute.left-3{display:none}
 #mePanel.min>:first-child{margin-bottom:6px;gap:12px}
 #mePanel.min #meDrawBtns,#mePanel.min #meSaveRow{margin-bottom:6px}
 #mePanel.min #meDirty{display:none}
+
+/* photo lightbox */
+#lb{position:fixed;inset:0;z-index:70;background:rgba(2,10,7,.94);display:flex;flex-direction:column}
+#lbbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;position:relative;z-index:2}
+#lbt{font-size:18px;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lbst{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}
+#lbst.drag{cursor:grabbing}
+#lbimg{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
+#lbhint{text-align:center;font-size:12px;color:var(--mut);padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#phw img{cursor:zoom-in}
+
+/* crop plots / fields: rounded-square pin so they stand out from trees */
+.pin[data-cat="Fields"]{border-radius:10px}
+.pin[data-cat="Fields"]::after{border-radius:14px}

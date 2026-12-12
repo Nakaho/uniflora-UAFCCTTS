@@ -1,30 +1,5 @@
 [
   {
-    "n": "Neem",
-    "b": "Azadirachta indica",
-    "cat": "Trees",
-    "zone": "Academic Block",
-    "loc": "East courtyard",
-    "x": 59.5,
-    "y": 42,
-    "st": "treatment",
-    "m": 46,
-    "sun": "Full sun",
-    "d": 2,
-    "desc": "A fast-growing evergreen with bitter, pinnate leaves and a dense shady crown. Used for centuries in Pakistani homes as a natural pesticide and antiseptic.",
-    "eco": "Provides shade that cools surrounding buildings, feeds pollinators in spring, and its seeds support birds.",
-    "wd": "2026-12-07",
-    "id": 0,
-    "uid": "sd0",
-    "nu": "نیم",
-    "log": [],
-    "wi": 10,
-    "tp": "fungus on the plants",
-    "th": "",
-    "tn": "",
-    "ts": "2026-12-11"
-  },
-  {
     "n": "Shisham",
     "b": "Dalbergia sissoo",
     "cat": "Trees",
@@ -39,11 +14,12 @@
     "desc": "A deciduous timber tree native to the Indus plains with drooping, rounded leaflets and strong, dark heartwood.",
     "eco": "Fixes nitrogen, stabilises soil along roads and canals, and is a regional heritage timber.",
     "wd": "2026-12-03",
-    "id": 1,
+    "id": 0,
     "uid": "sd1",
     "nu": "شیشم",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-03"
   },
   {
     "n": "Peepal",
@@ -60,11 +36,12 @@
     "desc": "A large, long-lived fig with heart-shaped leaves that taper into a tail. One of the few trees that releases oxygen at night.",
     "eco": "Its figs feed bats, birds and squirrels year-round; a keystone species for campus wildlife.",
     "wd": "2026-12-08",
-    "id": 2,
+    "id": 1,
     "uid": "sd2",
     "nu": "پیپل",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-08"
   },
   {
     "n": "Bougainvillea",
@@ -81,7 +58,7 @@
     "desc": "The species grows 1 to 12 metres (3 to 39 ft) tall, scrambling over other plants with their spiky thorns. They are evergreen where rainfall occurs all year, or deciduous if there is a dry season. The leaves are alternate, simple ovate-acuminate, 4–13 cm (1.6–5.1 in) long and 2–6 cm (0.79–2.4 in) broad. The actual flower of the plant is small and generally white, but each cluster of three flowers is surrounded by three or six bracts with the bright colours associated with the plant, including pink, magenta, purple, red, orange, white, or yellow. Bougainvillea glabra is sometimes called paper flower because its bracts are thin and papery. The fruit is a narrow five-lobed achene.\n\nHistory\nThe first European to describe these plants was Philibert Commerçon, a botanist accompanying French Navy admiral Louis Antoine de Bougainville during his voyage of circumnavigation of the Earth, and first published by Antoine Laurent de Jussieu in 1789.[3]\n\n\nBougainvillea glabra in Kerala\nTwenty years after Commerçon's description, it was first published as 'Buginvillæa' in Genera Plantarum by A. L. de Jussieu in 1789",
     "eco": "Tolerates drought and heat; flowers draw butterflies and sunbirds to the building edge.",
     "wd": "2026-12-11",
-    "id": 3,
+    "id": 2,
     "uid": "sd4",
     "nu": "بوگن ویلیا",
     "log": [
@@ -166,7 +143,8 @@
         "n": "with petrol"
       }
     ],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-11"
   },
   {
     "n": "Aloe Vera",
@@ -183,11 +161,12 @@
     "desc": "A succulent with thick, gel-filled leaves, widely used for skin care and burns.",
     "eco": "Needs little water, so it saves irrigation; its tall flower spikes feed bees in winter.",
     "wd": "2026-12-04",
-    "id": 4,
+    "id": 3,
     "uid": "sd5",
     "nu": "ایلوویرا",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-04"
   },
   {
     "n": "Moringa",
@@ -204,11 +183,18 @@
     "desc": "The “drumstick tree”: fast-growing, with nutrient-rich leaves and pods. Currently being treated for leaf-spot fungus.",
     "eco": "Drought-hardy and quick to establish; leaves are a rich source of protein, iron and vitamin C.",
     "wd": "2026-12-07",
-    "id": 5,
+    "id": 4,
     "uid": "sd6",
     "nu": "سہانجنا",
-    "log": [],
-    "wi": 10
+    "log": [
+      {
+        "d": "2026-12-11",
+        "t": "Pruned",
+        "n": ""
+      }
+    ],
+    "wi": 10,
+    "ad": "2026-12-07"
   },
   {
     "n": "Kikar",
@@ -225,11 +211,12 @@
     "desc": "A thorny acacia with golden pom-pom flowers, well adapted to Punjab’s dry heat.",
     "eco": "Fixes nitrogen, holds sandy soil in place, and its pods are a fodder source.",
     "wd": "2026-11-30",
-    "id": 6,
+    "id": 5,
     "uid": "sd7",
     "nu": "کیکر",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-11-30"
   },
   {
     "n": "Oleander",
@@ -246,11 +233,12 @@
     "desc": "A tough evergreen shrub with pink flowers. All parts are toxic, so please keep clear of animals and children.",
     "eco": "Thrives on polluted, dry roadsides and acts as a dust screen.",
     "wd": "2026-12-05",
-    "id": 7,
+    "id": 6,
     "uid": "sd8",
     "nu": "کنیر",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-05"
   },
   {
     "n": "Hibiscus",
@@ -260,18 +248,19 @@
     "loc": "Courtyard",
     "x": 83.5,
     "y": 49,
-    "st": "water",
+    "st": "healthy",
     "m": 15,
     "sun": "Partial shade",
     "d": 8,
     "desc": "A glossy-leaved shrub with large red flowers that bloom through most of the year.",
     "eco": "A nectar source for pollinators; petals are used in herbal teas.",
     "wd": "2026-12-01",
-    "id": 8,
+    "id": 7,
     "uid": "sd9",
     "nu": "گڑہل",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-01"
   },
   {
     "n": "Tulsi",
@@ -287,12 +276,20 @@
     "d": 1,
     "desc": "Holy basil, an aromatic herb used in teas and traditional respiratory remedies.",
     "eco": "Aromatic oils repel pests, and the blooms attract bees.",
-    "wd": "2026-12-08",
-    "id": 9,
+    "wd": "2026-12-12",
+    "id": 8,
     "uid": "sd10",
     "nu": "تلسی",
-    "log": [],
-    "wi": 10
+    "log": [
+      {
+        "d": "2026-12-12",
+        "t": "Watered",
+        "n": "",
+        "w": "matt"
+      }
+    ],
+    "wi": 10,
+    "ad": "2026-12-08"
   },
   {
     "n": "Eucalyptus",
@@ -309,11 +306,12 @@
     "desc": "A tall, fast-growing tree with peeling bark. Being treated for borer damage.",
     "eco": "Quick wind-break and shade; its heavy water use means it should be sited with care.",
     "wd": "2026-12-06",
-    "id": 10,
+    "id": 9,
     "uid": "sd11",
     "nu": "سفیدہ",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-06"
   },
   {
     "n": "Date Palm",
@@ -330,11 +328,12 @@
     "desc": "A tall palm that produces sweet fruit, well adapted to arid conditions.",
     "eco": "Provides shade for cultivated crops and is a food source for birds.",
     "wd": "2026-12-07",
-    "id": 11,
+    "id": 10,
     "uid": "sd12",
     "nu": "کھجور",
     "log": [],
-    "wi": 10
+    "wi": 10,
+    "ad": "2026-12-07"
   },
   {
     "n": "Amm Ka tree",
@@ -352,50 +351,10 @@
     "eco": "",
     "nu": "holo",
     "wi": 10,
-    "id": 12,
+    "id": 11,
     "uid": "umxg8ylbbzpt",
-    "log": []
-  },
-  {
-    "n": "Mushim",
-    "b": "Blob fish",
-    "cat": "Trees",
-    "zone": "D ground",
-    "loc": "Front of Library",
-    "x": 46.1,
-    "y": 43.7,
-    "st": "healthy",
-    "m": 40,
-    "sun": "Full sun",
-    "wd": "2026-12-09",
-    "desc": "Looks Like a BigFoot",
-    "eco": "",
-    "nu": "",
-    "wi": 10,
-    "id": 13,
-    "uid": "umxgcr3ter3j",
-    "log": [
-      {
-        "d": "2026-12-09",
-        "t": "Watered",
-        "n": ""
-      },
-      {
-        "d": "2026-12-09",
-        "t": "Watered",
-        "n": ""
-      },
-      {
-        "d": "2026-12-09",
-        "t": "Watered",
-        "n": ""
-      },
-      {
-        "d": "2026-12-09",
-        "t": "Watered",
-        "n": ""
-      }
-    ]
+    "log": [],
+    "ad": "2026-12-09"
   },
   {
     "n": "pink rose",
@@ -413,9 +372,10 @@
     "eco": "",
     "nu": "گلابی گلاب",
     "wi": 10,
-    "id": 14,
+    "id": 12,
     "uid": "umxgecosau0p",
-    "log": []
+    "log": [],
+    "ad": "2026-12-09"
   },
   {
     "n": "Amm Ka tree",
@@ -433,7 +393,7 @@
     "eco": "",
     "nu": "",
     "wi": 10,
-    "id": 15,
+    "id": 13,
     "uid": "umxhdi5xis2p",
     "log": [
       {
@@ -446,7 +406,8 @@
         "t": "Watered",
         "n": ""
       }
-    ]
+    ],
+    "ad": "2026-12-10"
   },
   {
     "n": "Strawberry",
@@ -464,9 +425,10 @@
     "eco": "",
     "nu": "",
     "wi": 10,
-    "id": 16,
+    "id": 14,
     "uid": "umxhh4ahplbo",
-    "log": []
+    "log": [],
+    "ad": "2026-12-10"
   },
   {
     "n": "abc",
@@ -479,13 +441,161 @@
     "st": "healthy",
     "m": 44,
     "sun": "Full sun",
-    "wd": "2026-12-11",
+    "wd": "2026-12-12",
     "desc": "sad",
     "eco": "sad",
     "nu": "adlk",
     "wi": 10,
-    "id": 17,
+    "id": 15,
     "uid": "umxix2kmr3up",
-    "log": []
+    "log": [
+      {
+        "d": "2026-12-12",
+        "t": "Watered",
+        "n": "",
+        "w": "Iron Man"
+      }
+    ],
+    "ad": "2026-12-11"
+  },
+  {
+    "n": "Dwarf Palmetto",
+    "b": "Phoenix dactylifera",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 54,
+    "y": 52.4,
+    "st": "healthy",
+    "m": 82,
+    "sun": "Full sun",
+    "wd": "2026-12-11",
+    "desc": "",
+    "eco": "",
+    "nu": "کھجور کا درخت کاکا",
+    "wi": 10,
+    "id": 16,
+    "uid": "umxj1x6lzybg",
+    "log": [],
+    "ad": "2026-12-11"
+  },
+  {
+    "n": "Syzygium cumini",
+    "b": "Species not identified",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 37,
+    "y": 27.3,
+    "st": "healthy",
+    "m": 40,
+    "sun": "Full sun",
+    "wd": "2026-12-11",
+    "desc": "",
+    "eco": "",
+    "nu": "جامن کا درخت",
+    "wi": 10,
+    "id": 17,
+    "uid": "umxj26m79rla",
+    "log": [],
+    "ad": "2026-12-11"
+  },
+  {
+    "n": "eucalyptus tree",
+    "b": "Eucalyptus camaldulensis Dehnh.",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 49.3,
+    "y": 20.8,
+    "st": "healthy",
+    "m": 85,
+    "sun": "Full sun",
+    "wd": "2026-12-11",
+    "desc": "",
+    "eco": "",
+    "nu": "سفیدہ درخت",
+    "wi": 10,
+    "id": 18,
+    "uid": "umxj2h3189qe",
+    "log": [],
+    "ad": "2026-12-11"
+  },
+  {
+    "n": "Sikindar ki thighs",
+    "b": "Species not identified",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 44,
+    "y": 52.7,
+    "st": "healthy",
+    "m": 40,
+    "sun": "Full sun",
+    "wd": "2026-12-11",
+    "desc": "",
+    "eco": "",
+    "nu": "",
+    "wi": 10,
+    "id": 19,
+    "uid": "umxj9dxh9jcq",
+    "log": [],
+    "ad": "2026-12-11"
+  },
+  {
+    "n": "Corn",
+    "b": "Species not identified",
+    "cat": "Fields",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 70,
+    "y": 57,
+    "st": "healthy",
+    "m": 40,
+    "sun": "Full sun",
+    "wd": "2026-12-12",
+    "desc": "the field is filled with corn",
+    "eco": "",
+    "nu": "",
+    "wi": 10,
+    "id": 20,
+    "uid": "umxkb6e4doar",
+    "log": [],
+    "ad": "2026-12-12"
+  },
+  {
+    "n": "Sarson",
+    "b": "Species not identified",
+    "cat": "Fields",
+    "zone": "D ground",
+    "loc": "Not specified",
+    "x": 29.7,
+    "y": 23.1,
+    "st": "healthy",
+    "m": 100,
+    "sun": "Full sun",
+    "wd": "2026-12-12",
+    "desc": "",
+    "eco": "",
+    "nu": "",
+    "wi": 10,
+    "id": 21,
+    "uid": "umxkbjfwy79j",
+    "log": [
+      {
+        "d": "2026-12-12",
+        "t": "Treated",
+        "n": "Treatment started"
+      },
+      {
+        "d": "2026-12-12",
+        "t": "Recovered",
+        "n": "Treatment completed"
+      }
+    ],
+    "ad": "2026-12-12",
+    "pd": "2026-12-09",
+    "ts": "2026-12-12",
+    "te": "2026-12-12"
   }
 ]

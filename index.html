@@ -62,7 +62,6 @@
 <div class="absolute z-30 flex flex-col gap-2 items-end" id="ctrls" style="right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)">
   <div id="ctrlBody" class="flex flex-col gap-2 items-end">
   <button id="newBtn" class="btn text-sm adm-only" style="border-radius:16px;padding:12px 18px;box-shadow:0 0 22px rgba(52,211,153,.45)">＋ Add a New Plant</button>
-  <button id="addBtn" class="hidden" aria-pressed="false">📍 Drop pin on map</button>
   <div class="glass rounded-2xl p-1 flex flex-col" style="min-width:176px">
     <button class="mb" id="listBtn">📋 List &amp; stats</button>
     <button class="mb" id="locBtn">📍 My location</button>
@@ -78,6 +77,11 @@
   <button id="ctrlTgl" class="glass ctl" aria-expanded="true" aria-label="Hide controls" style="border-radius:16px;width:44px;height:44px">✕</button>
 </div>
 
+<div id="lb" class="off" role="dialog" aria-modal="true" aria-label="Plant photo viewer">
+  <div id="lbbar"><span id="lbt" class="serif"></span><span class="flex gap-2"><button type="button" class="ctl glass off" id="lbprev" aria-label="Previous photo">‹</button><button type="button" class="ctl glass off" id="lbnext" aria-label="Next photo">›</button><button type="button" class="ctl glass" id="lbout" aria-label="Zoom out">−</button><button type="button" class="ctl glass" id="lbin" aria-label="Zoom in">+</button><button type="button" class="ctl glass" id="lbfit" aria-label="Reset zoom" style="font-size:16px">⌂</button><button type="button" class="ctl glass" id="lbx" aria-label="Close photo">✕</button></span></div>
+  <div id="lbst"><img id="lbimg" alt="" draggable="false"></div>
+  <div id="lbhint">Scroll, pinch or use + / − to zoom · drag to move · double-tap to zoom</div>
+</div>
 <div id="toast" class="glass"></div>
 <div id="netbar" class="glass off" role="alert"><span id="netmsg"></span><button class="btn" id="netretry">Retry</button></div>
 <div id="qrsheet" class="off"></div>
@@ -93,11 +97,11 @@
     <div class="grid grid-cols-2 gap-3">
       <div class="col-span-2"><label for="fn">Common name</label><input id="fn" required placeholder="e.g. Neem tree"></div><div class="col-span-2"><label for="fnu">Urdu name (optional)</label><input id="fnu" dir="rtl" placeholder="نیم"></div>
       <div class="col-span-2"><label for="fb">Botanical name</label><input id="fb" placeholder="e.g. Azadirachta indica"></div>
-      <div><label for="fc">Category</label><select id="fc"><option>Trees</option><option>Shrubs</option><option>Medicinal</option><option>Flowering</option></select></div>
+      <div><label for="fc">Category</label><select id="fc"><option>Trees</option><option>Shrubs</option><option>Medicinal</option><option>Flowering</option><option>Fields</option></select></div>
       <div><label for="fs">Health</label><select id="fs"><option value="healthy">Healthy</option><option value="water">Needs water</option><option value="treatment">Under treatment</option></select></div>
       <div><label for="fz">Zone</label><input id="fz" placeholder="e.g. Library lawn"></div>
       <div><label for="fm">Soil moisture %</label><input id="fm" type="number" min="0" max="100" value="40"></div>
-      <div class="col-span-2"><label for="fl">Specific location</label><input id="fl" placeholder="e.g. Near the north gate"></div><div><label for="fsun">Sunlight</label><select id="fsun"><option>Full sun</option><option>Partial shade</option><option>Shade</option></select></div><div><label for="fw">Last watered</label><input id="fw" type="date"></div><div><label for="fwi">Water every (days)</label><input id="fwi" type="number" min="1" max="365" value="10"></div><div><label for="fph">Photo</label><input id="fph" type="file" accept="image/*"></div><div><label for="fx">Map left %</label><input id="fx" type="number" step=".1" min="0" max="100" required></div><div><label for="fy">Map top %</label><input id="fy" type="number" step=".1" min="0" max="100" required></div><div class="col-span-2"><button type="button" class="btn alt w-full" id="fmove">📍 Choose location on map</button></div>
+      <div class="col-span-2"><label for="fl">Specific location</label><input id="fl" placeholder="e.g. Near the north gate"></div><div><label for="fsun">Sunlight</label><select id="fsun"><option>Full sun</option><option>Partial shade</option><option>Shade</option></select></div><div><label for="fw">Last watered</label><input id="fw" type="date"></div><div><label for="fpd" id="fpdl">Planted date (optional)</label><input id="fpd" type="date"></div><div><label for="fwi">Water every (days)</label><input id="fwi" type="number" min="1" max="365" value="10"></div><div><label for="fph">Photos (you can choose several)</label><input id="fph" type="file" accept="image/*" multiple></div><div><label for="fx">Map left %</label><input id="fx" type="number" step=".1" min="0" max="100" required></div><div><label for="fy">Map top %</label><input id="fy" type="number" step=".1" min="0" max="100" required></div><div class="col-span-2"><button type="button" class="btn alt w-full" id="fmove">📍 Choose location on map</button></div>
       <div class="col-span-2"><label for="fd">Description</label><textarea id="fd" rows="3" placeholder="Appearance, uses, current condition"></textarea></div><div class="col-span-2"><label for="fe">Ecological importance</label><textarea id="fe" rows="2" placeholder="Why this plant matters to the campus"></textarea></div>
     </div>
     <p id="fmsg" class="text-sm mt-3 mb-0" style="color:var(--wat)" role="status"></p><div class="flex gap-2 justify-end mt-4"><button type="button" class="btn alt" id="fcancel">Cancel</button><button class="btn" type="submit">Save plant</button></div>
