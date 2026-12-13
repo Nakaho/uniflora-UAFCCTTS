@@ -597,5 +597,26 @@
     "pd": "2026-12-09",
     "ts": "2026-12-12",
     "te": "2026-12-12"
+  },
+  {
+    "n": "mango ka tree",
+    "b": "Species not identified",
+    "cat": "Trees",
+    "zone": "Unassigned",
+    "loc": "Not specified",
+    "x": 31.1,
+    "y": 55.1,
+    "st": "healthy",
+    "m": 40,
+    "sun": "Full sun",
+    "wd": "2026-12-13",
+    "desc": "",
+    "eco": "",
+    "nu": "mirza galib",
+    "wi": 10,
+    "ad": "2026-12-13",
+    "id": 22,
+    "uid": "umxlxjmsg3ir",
+    "log": []
   }
 ]
