@@ -1,0 +1,1 @@
+-ExecutionPolicy Bypass -File .\run-server.ps1

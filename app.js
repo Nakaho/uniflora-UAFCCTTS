@@ -59,7 +59,7 @@ vp.addEventListener('pointerup',up);vp.addEventListener('pointercancel',up);
 const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u064A\u0649]/g,'\u06CC').replace(/\u0643/g,'\u06A9').replace(/[\u0647\u0629\u06BE]/g,'\u06C1').replace(/\s+/g,' ').trim();
 function visible(p){const q=nz($('#q').value);return (fc==='All'||p.cat===fc)&&(fs==='All'||eff(p)===fs)&&(!q||nz([p.n,p.nu,p.b,p.zone,p.loc,p.cat].join(' ')).includes(q))}
 function pins(){ov.querySelectorAll('.pin:not(.draft)').forEach(n=>n.remove());let n=0;
- plants.forEach(p=>{if(!visible(p))return;n++;const b=document.createElement('button');b.className='pin'+(sel===p.id?' sel':'');b.dataset.cat=p.cat;b.style.cssText=`--c:${S[eff(p)].c}`;b.dataset.x=p.x;b.dataset.y=p.y;b.setAttribute('aria-label',`${p.n}, ${S[eff(p)].t}`);b.innerHTML=`${G[p.cat]}<span class="lb">${hesc(ur&&p.nu?p.nu:p.n)}</span>`;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();select(p.id,false)};ov.appendChild(b)});refreshPosNodes();place();
+ plants.forEach(p=>{if(!visible(p))return;n++;const b=document.createElement('button');b.className='pin'+(sel===p.id?' sel':'');b.dataset.cat=p.cat;b.style.cssText=`--c:${S[eff(p)].c}`;b.dataset.x=p.x;b.dataset.y=p.y;b.setAttribute('aria-label',`${p.n}, ${S[eff(p)].t}`);b.innerHTML=`${G[p.cat]}<span class="lb">${ur&&p.nu?p.nu:p.n}</span>`;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();select(p.id,false)};ov.appendChild(b)});refreshPosNodes();place();
  $('#count').textContent=plants.length?n+' of '+plants.length+' plants':loadMsg}
 function filters(){const f=$('#filters');f.innerHTML='';
  const mk=(l,on,fn)=>{const b=document.createElement('button');b.className='chip';b.textContent=l;b.setAttribute('aria-pressed',on);b.onclick=fn;f.appendChild(b)};
@@ -67,13 +67,21 @@ function filters(){const f=$('#filters');f.innerHTML='';
  const sp=document.createElement('span');sp.style.cssText='width:1px;background:var(--line);margin:0 2px';f.appendChild(sp);
  ['All','healthy','water','treatment'].forEach(s=>mk(s==='All'?'Any health':S[s].t,fs===s,()=>{fs=s;filters();pins();results()}))}
 function results(){const q=$('#q').value.trim(),ul=$('#results');if(!q){ul.classList.add('hidden');return}
- const m=plants.filter(visible);ul.innerHTML=m.length?m.map(p=>`<li><button data-i="${p.id}" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer bg-transparent border-0" style="color:var(--tx)"><b style="color:${S[eff(p)].c}">●</b> ${hesc(p.n)} <i class="text-xs" style="color:var(--mut)">${hesc(p.b)} · ${hesc(p.zone)}</i>${dueIn(p)<=0?` <span class="text-xs" style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</button></li>`).join(''):'<li class="px-3 py-2 text-sm" style="color:var(--mut)">No plants match. Try another name or clear a filter.</li>';
+ const m=plants.filter(visible);ul.innerHTML=m.length?m.map(p=>`<li><button data-i="${p.id}" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer bg-transparent border-0" style="color:var(--tx)"><b style="color:${S[eff(p)].c}">●</b> ${p.n} <i class="text-xs" style="color:var(--mut)">${p.b} · ${p.zone}</i>${dueIn(p)<=0?` <span class="text-xs" style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</button></li>`).join(''):'<li class="px-3 py-2 text-sm" style="color:var(--mut)">No plants match. Try another name or clear a filter.</li>';
  ul.classList.remove('hidden');ul.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(+b.dataset.i,true);ul.classList.add('hidden')})}
 $('#q').addEventListener('input',rafOnce(()=>{pins();results()}));
 
+function waterCard(p){
+  const d=dueIn(p),col=d<0?'var(--bad)':d===0?'var(--wat)':'var(--ok)',bg=d<0?'rgba(248,113,113,.12)':d===0?'rgba(251,191,36,.13)':'rgba(52,211,153,.10)';
+  return `<div id="wcard" class="mt-4 rounded-2xl p-4" style="--c:${col};border:2px solid ${col};background:${bg}">
+  <div class="flex justify-between items-center text-xs" style="color:var(--mut);text-transform:uppercase;letter-spacing:.06em"><b>Water reminder</b><span style="text-transform:none;letter-spacing:0">Every ${p.wi||10} days</span></div>
+  <div class="flex items-center gap-3 mt-3"><span aria-hidden="true" style="font-size:38px;line-height:1">💧</span><div><div class="serif" style="font-size:24px;line-height:1.15;font-weight:700;color:${col}">${dueTxt(p)}</div><div class="text-sm mt-1" style="color:var(--mut)">Last watered: ${ago(p.wd)}</div></div></div>
+  <div class="mt-4"><div class="flex justify-between text-sm mb-1"><span>Soil moisture</span><b>${p.m}%</b></div><div class="bar" style="height:12px"><i style="width:${p.m}%"></i></div></div>
+  <button class="btn w-full adm-only mt-4" id="mw" style="padding:12px 16px;font-size:15px">💧 Mark as watered today</button>
+</div>`}
 function trBlock(p){
  if(eff(p)!=='treatment')return '';
- const e=v=>hesc(v||''),has=p.tp||p.th||p.tn;
+ const e=v=>esc(v||''),has=p.tp||p.th||p.tn;
  const row=(l,v)=>v?`<div class="mb-2"><div class="text-xs" style="color:var(--mut)">${l}</div><div style="white-space:pre-wrap;line-height:1.55">${e(v)}</div></div>`:'';
  const ta=(id,l,v,ph,n)=>`<div class="mb-2"><label for="${id}">${l}</label><textarea id="${id}" rows="2" maxlength="${n}" placeholder="${ph}">${e(v)}</textarea></div>`;
  return `<div class="mt-5 rounded-2xl p-3" style="border:1px solid var(--bad);background:rgba(248,113,113,.08)"><h3 class="serif text-base m-0 mb-2" style="color:var(--bad)">🩺 Treatment</h3>
@@ -82,12 +90,12 @@ function trBlock(p){
 function select(id,fly){const p=plants[id];if(!p){closePanel();return}sel=id;selUid=p.uid;pins();
  if(fly){const [cx,cy]=center(),s=Math.max(v.s,2);v.s=s;v.x=cx-p.x/100*W*s-(innerWidth>700?190:0);v.y=cy-p.y/100*H*s-(innerWidth>700?0:90);world.style.transition='transform .5s ease';apply();setTimeout(()=>world.style.transition='',520)}
  const c=S[eff(p)].c,pan=$('#panel');
- pan.innerHTML=`<div class="p-5" style="--c:${c}"><div id="phw"></div><div class="flex justify-between items-start gap-3"><div><h2 class="text-2xl m-0">${hesc(p.n)}</h2><div class="italic" style="color:var(--mut)">${hesc(p.b)}</div>${p.nu?`<div class="serif text-lg" style="direction:rtl;text-align:left">${hesc(p.nu)}</div>`:''}</div><button class="ctl glass" id="x" aria-label="Close panel" style="flex:none">✕</button></div>
- <div class="flex flex-wrap gap-2 mt-3"><span class="chip" style="border-color:${c};color:${c}">● <span>${S[eff(p)].t}</span></span><span class="chip">${G[p.cat]} <span>${hesc(p.cat)}</span></span>${eff(p)!==p.st?'<span class="chip" style="color:var(--wat);border-color:var(--wat)">⏰ <span>Overdue for water</span></span>':''}</div>
- <dl class="mt-4 mb-0 text-sm grid gap-1" style="grid-template-columns:auto 1fr;column-gap:14px"><dt style="color:var(--mut)">Zone</dt><dd class="m-0">${hesc(p.zone)}</dd><dt style="color:var(--mut)">Location</dt><dd class="m-0">${hesc(p.loc)}</dd><dt style="color:var(--mut)">Last watered</dt><dd class="m-0">${ago(p.wd)}</dd><dt style="color:var(--mut)">Next watering</dt><dd class="m-0" style="${dueIn(p)<=0?'color:var(--wat);font-weight:700':''}">💧 ${dueTxt(p)}</dd><dt style="color:var(--mut)">${p.cat==='Fields'?'Sown':'Planted'}</dt><dd class="m-0">${p.pd?ago(p.pd):'\u2014'}</dd><dt style="color:var(--mut)">Added to UniFlora</dt><dd class="m-0">${p.ad?ago(p.ad):'\u2014'}</dd>${p.te&&p.st!=='treatment'?`<dt style="color:var(--mut)">Treatment completed</dt><dd class="m-0">${ago(p.te)}</dd>`:''}<dt style="color:var(--mut)">Sunlight</dt><dd class="m-0">${hesc(p.sun)}</dd><dt style="color:var(--mut)">Map point</dt><dd class="m-0">${(+p.x).toFixed(1)}% left, ${(+p.y).toFixed(1)}% top</dd></dl>
- <div class="mt-4"><div class="flex justify-between text-sm mb-1"><span>Soil moisture</span><b>${p.m}%</b></div><div class="bar"><i style="width:${p.m}%"></i></div></div>
- ${trBlock(p)}<h3 class="serif text-base mt-5 mb-1">${p.cat==='Fields'?'About this field':'About this plant'}</h3><p class="text-sm m-0" style="line-height:1.6">${hesc(p.desc)||'No description added yet.'}</p>
- <h3 class="serif text-base mt-4 mb-1">${p.cat==='Fields'?'Crop notes':'Why it matters'}</h3><p class="text-sm m-0" style="line-height:1.6">${hesc(p.eco)||'—'}</p><h3 class="serif text-base mt-5 mb-1">Care log</h3><div class="text-sm" style="line-height:1.7">${(p.log||[]).slice(-5).reverse().map(l=>`<div><span style="color:var(--mut)">${hesc(l.d)}</span> \u00b7 <b>${hesc(l.t)}</b>${l.n?' \u2014 '+hesc(l.n):''}${l.w?` <span style="color:var(--mut)">(by ${hesc(l.w)})</span>`:''}</div>`).join('')||'<span style="color:var(--mut)">No care recorded yet.</span>'}</div><div class="adm-only mt-3"><button class="btn w-full" id="mw">💧 Mark as watered today</button><div class="flex gap-2 mt-2"><select id="lt" style="width:auto"><option>Watered</option><option>Treated</option><option>Pruned</option><option>Fertilized</option>${p.cat==='Fields'?'<option>Sown</option><option>Harvested</option><option>Sprayed</option>':''}<option>Note</option></select><input id="ln" placeholder="Note (optional)" maxlength="80"><button class="btn alt" id="la">Add</button></div></div><h3 class="serif text-base mt-5 mb-2 adm-only">Change status</h3><div class="flex gap-2 adm-only" id="stbtns">${Object.keys(S).map(k=>`<button class="chip flex-1" data-k="${k}" aria-pressed="${p.st===k}" style="padding:8px 4px;text-align:center;${p.st===k?`background:${S[k].c};color:#04120d;border-color:${S[k].c};font-weight:700`:`color:${S[k].c}`}">${S[k].t}</button>`).join('')}</div><div class="flex gap-2 mt-4 adm-only"><button class="btn alt flex-1" id="ed">✎ Edit</button><button class="btn alt flex-1" id="del" style="color:var(--bad)">🗑 Remove</button></div><button class="btn alt w-full mt-2" id="qr">▦ QR code</button></div>`;
+ pan.innerHTML=`<div class="p-5" style="--c:${c}"><div id="phw"></div><div class="flex justify-between items-start gap-3"><div><h2 class="text-2xl m-0">${p.n}</h2><div class="italic" style="color:var(--mut)">${p.b}</div>${p.nu?`<div class="serif text-lg" style="direction:rtl;text-align:left">${p.nu}</div>`:''}</div><button class="ctl glass" id="x" aria-label="Close panel" style="flex:none">✕</button></div>
+ <div class="flex flex-wrap gap-2 mt-3"><span class="chip" style="border-color:${c};color:${c}">● <span>${S[eff(p)].t}</span></span><span class="chip">${G[p.cat]} <span>${p.cat}</span></span>${eff(p)!==p.st?'<span class="chip" style="color:var(--wat);border-color:var(--wat)">⏰ <span>Overdue for water</span></span>':''}</div>
+ <dl class="mt-4 mb-0 text-sm grid gap-1" style="grid-template-columns:auto 1fr;column-gap:14px"><dt style="color:var(--mut)">Zone</dt><dd class="m-0">${p.zone}</dd><dt style="color:var(--mut)">Location</dt><dd class="m-0">${p.loc}</dd><dt style="color:var(--mut)">${p.cat==='Fields'?'Sown':'Planted'}</dt><dd class="m-0">${p.pd?ago(p.pd):'\u2014'}</dd><dt style="color:var(--mut)">Added to UniFlora</dt><dd class="m-0">${p.ad?ago(p.ad):'\u2014'}</dd>${p.te&&p.st!=='treatment'?`<dt style="color:var(--mut)">Treatment completed</dt><dd class="m-0">${ago(p.te)}</dd>`:''}<dt style="color:var(--mut)">Sunlight</dt><dd class="m-0">${p.sun}</dd><dt style="color:var(--mut)">Map point</dt><dd class="m-0">${(+p.x).toFixed(1)}% left, ${(+p.y).toFixed(1)}% top</dd></dl>
+ ${waterCard(p)}
+ ${trBlock(p)}<h3 class="serif text-base mt-5 mb-1">${p.cat==='Fields'?'About this field':'About this plant'}</h3><p class="text-sm m-0" style="line-height:1.6">${p.desc||'No description added yet.'}</p>
+ <h3 class="serif text-base mt-4 mb-1">${p.cat==='Fields'?'Crop notes':'Why it matters'}</h3><p class="text-sm m-0" style="line-height:1.6">${p.eco||'—'}</p><h3 class="serif text-base mt-5 mb-1">Care log</h3><div class="text-sm" style="line-height:1.7">${(p.log||[]).slice(-5).reverse().map(l=>`<div><span style="color:var(--mut)">${l.d}</span> \u00b7 <b>${l.t}</b>${l.n?' \u2014 '+l.n:''}${l.w?` <span style="color:var(--mut)">(by ${esc(l.w)})</span>`:''}</div>`).join('')||'<span style="color:var(--mut)">No care recorded yet.</span>'}</div><div class="adm-only mt-3"><div class="flex gap-2"><select id="lt" style="width:auto"><option>Watered</option><option>Treated</option><option>Pruned</option><option>Fertilized</option>${p.cat==='Fields'?'<option>Sown</option><option>Harvested</option><option>Sprayed</option>':''}<option>Note</option></select><input id="ln" placeholder="Note (optional)" maxlength="80"><button class="btn alt" id="la">Add</button></div></div><h3 class="serif text-base mt-5 mb-2 adm-only">Change status</h3><div class="flex gap-2 adm-only" id="stbtns">${Object.keys(S).map(k=>`<button class="chip flex-1" data-k="${k}" aria-pressed="${p.st===k}" style="padding:8px 4px;text-align:center;${p.st===k?`background:${S[k].c};color:#04120d;border-color:${S[k].c};font-weight:700`:`color:${S[k].c}`}">${S[k].t}</button>`).join('')}</div><div class="flex gap-2 mt-4 adm-only"><button class="btn alt flex-1" id="ed">✎ Edit</button><button class="btn alt flex-1" id="del" style="color:var(--bad)">🗑 Remove</button></div><button class="btn alt w-full mt-2" id="qr">▦ QR code</button></div>`;
  pan.classList.add('open');$('#x').onclick=closePanel;$('#ed').onclick=()=>openForm(p);
  $('#mw').onclick=()=>{careAdd(p,'Watered','');p.wd=iso(new Date());if(p.st==='water')p.st='healthy';save();select(id,false);toast('Marked as watered')};
  $('#la').onclick=()=>{const ty=$('#lt').value;careAdd(p,ty,esc($('#ln').value.trim()));if(ty==='Watered'){p.wd=iso(new Date());if(p.st==='water')p.st='healthy'}save();select(id,false)};
@@ -101,8 +109,6 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');cl
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))$('#fcancel').click();else closePanel()}});
 addEventListener('resize',rafOnce(()=>{const r=vp.getBoundingClientRect();minS=Math.max(r.width/W,r.height/H);if(v.s<minS)v.s=minS;apply()}));
 const esc=s=>String(s).replace(/[<>&"]/g,'');
-/* hesc(): make text safe to put inside HTML (keeps & < > " ' visible instead of deleting them) */
-const hesc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>iso(new Date());
 function ago(w){const t=new Date(w+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);const d=Math.max(0,Math.round((n-t)/864e5));return t.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+(d?` (${d} day${d>1?'s':''} ago)`:' (today)')}
 function twice(b,label,fn){b.onclick=()=>{if(b.dataset.s){fn()}else{b.dataset.s=1;b.textContent='Tap again to confirm';setTimeout(()=>{b.dataset.s='';b.textContent=label},3000)}}}
@@ -203,7 +209,7 @@ async function loadPlants() {
   loading = true;
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 15000);
   try {
-    const r = await fetch('/api/plants', { cache: 'no-cache', signal: ac.signal });
+    const r = await fetch('/api/plants', { cache: 'no-store', signal: ac.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     if (!Array.isArray(data)) throw new Error('Unexpected response');
@@ -232,15 +238,15 @@ function careAdd(p,t,n){const e={d:iso(new Date()),t,n};if(adminName)e.w=adminNa
 function flyTo(x,y,s2){const [cx,cy]=center(),s=Math.max(v.s,s2||2.5);v.s=s;v.x=cx-x/100*W*s;v.y=cy-y/100*H*s;world.style.transition='transform .5s ease';apply();setTimeout(()=>world.style.transition='',520)}
 /* photos (stored on the backend) */
 const PHL={},MAXPH=12;
-const phUrl=(uid,n,v)=>'/api/photos/'+encodeURIComponent(uid)+'/'+n+(v?'?v='+v:'');
+const phUrl=(uid,n,t)=>'/api/photos/'+encodeURIComponent(uid)+'/'+n+(t?'?t='+t:'');
 async function loadPhotos(p){
   if(!p||!p.uid)return[];
   if(PHL[p.uid])return PHL[p.uid];
   try{
-    const r=await fetch('/api/photos/'+encodeURIComponent(p.uid)+'/list',{cache:'no-cache'});
-    if(r.ok){const j=await r.json();return PHL[p.uid]=(j.slots||[]).map(n=>({n,url:phUrl(p.uid,n,j.v&&j.v[n])}))}
+    const r=await fetch('/api/photos/'+encodeURIComponent(p.uid)+'/list',{cache:'no-store'});
+    if(r.ok){const j=await r.json();return PHL[p.uid]=(j.slots||[]).map(n=>({n,url:phUrl(p.uid,n)}))}
     /* older server without the photo list: fall back to the single photo */
-    const r1=await fetch('/api/photos/'+encodeURIComponent(p.uid),{cache:'no-cache'});
+    const r1=await fetch('/api/photos/'+encodeURIComponent(p.uid),{cache:'no-store'});
     return PHL[p.uid]=r1.ok?[{n:1,url:'/api/photos/'+encodeURIComponent(p.uid)}]:[];
   }catch(e){return[]}
 }
@@ -277,14 +283,21 @@ function renderPhotos(p,cur){
   const list=PHL[p.uid]||[];cur=Math.min(Math.max(0,cur||0),Math.max(0,list.length-1));
   let h='';
   if(list.length){
-    h+=`<img id="phm" alt="${hesc(p.n)} photo ${cur+1} of ${list.length}. Click to enlarge" title="Click to enlarge" tabindex="0" role="button" src="${list[cur].url}" style="width:100%;max-height:210px;object-fit:cover;border-radius:14px">`;
-    if(list.length>1)h+=`<div class="flex gap-2 mt-2" style="overflow-x:auto;padding:2px">${list.map((q,i)=>`<img class="phth" data-i="${i}" alt="Photo ${i+1}" tabindex="0" role="button" src="${q.url}" style="width:56px;height:56px;flex:none;object-fit:cover;border-radius:8px;cursor:pointer;outline:${i===cur?'2px solid var(--ok)':'1px solid var(--line)'}">`).join('')}</div>`;
+    h+=`<img id="phm" alt="${p.n} photo ${cur+1} of ${list.length}. Click to enlarge" title="Click to enlarge" tabindex="0" role="button" src="${list[cur].url}" style="width:100%;max-height:210px;object-fit:cover;border-radius:14px">`;
+    if(list.length>1)h+=`<div class="flex gap-2 mt-2" style="overflow-x:auto;padding:2px">${list.map((q,i)=>`<img class="phth" data-i="${i}" alt="Photo ${i+1}" loading="lazy" decoding="async" tabindex="0" role="button" src="${q.url}" style="width:56px;height:56px;flex:none;object-fit:cover;border-radius:8px;cursor:pointer;outline:${i===cur?'2px solid var(--ok)':'1px solid var(--line)'}">`).join('')}</div>`;
   }
   h+=`<div class="adm-only flex flex-wrap gap-2 mt-2"><button type="button" class="chip" id="phadd">📷 Add photos</button>${list.length?'<button type="button" class="chip" id="phdel">🗑 Remove this photo</button>':''}<input type="file" id="phin" accept="image/*" multiple class="off"></div>`;
   w.style.marginBottom=(list.length||admin)?'12px':'';
   w.innerHTML=h;
   const open=()=>openLb(list.map(q=>q.url),cur,p.n),m=$('#phm');
   if(m){m.onclick=open;m.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}}
+  if(m&&list.length>1){
+    /* swipe the main photo left / right to change photo on a phone */
+    let sx=null,sy=0;m.style.touchAction='pan-y';
+    m.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+    m.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+      if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))renderPhotos(p,(cur+(dx<0?1:-1)+list.length)%list.length)},{passive:true});
+  }
   w.querySelectorAll('.phth').forEach(t=>{const go=()=>renderPhotos(p,+t.dataset.i);t.onclick=go;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   const add=$('#phadd'),inp=$('#phin');
   if(add)add.onclick=()=>inp.click();
@@ -298,7 +311,16 @@ function renderPhotos(p,cur){
   const del=$('#phdel');
   if(del)twice(del,'🗑 Remove this photo',async()=>{if(await deletePhoto(p.uid,list[cur].n)){toast('Photo removed');renderPhotos(p,Math.max(0,cur-1))}});
 }
-function shrink(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
+/* photos are resized in the browser to about 2 MP (max 1920 px on the long side, 2.1 MP total) before upload */
+const PH_MAX_EDGE=1920,PH_MAX_PIXELS=2.1e6,PH_MAX_BYTES=4.5e6;
+const photoScale=(w,h)=>Math.min(1,PH_MAX_EDGE/Math.max(w,h),Math.sqrt(PH_MAX_PIXELS/(w*h)));
+function shrink(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+  const k=photoScale(im.width,im.height),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
+  let q=.82,out=c.toDataURL('image/jpeg',q);
+  while(out.length*.75>PH_MAX_BYTES&&q>.5){q-=.08;out=c.toDataURL('image/jpeg',q)}
+  res(out)};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
 function delPlant(id) {
   const p = plants[id];
   plants.splice(id, 1);
@@ -317,7 +339,7 @@ function delPlant(id) {
   toast(p.n + ' removed');
 }
 /* QR */
-function showQR(p){const url=BASE+'#plant-'+p.uid,qr=qrcode(0,'M');qr.addData(url);qr.make();$('#qrb').innerHTML=`<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;width:240px">${qr.createSvgTag({scalable:true})}</div><h3 class="serif mt-3 mb-1">${hesc(p.n)}</h3><div class="text-xs" style="word-break:break-all;color:var(--mut);max-width:260px">${hesc(url)}</div>`;$('#qrm').classList.remove('hidden')}
+function showQR(p){const url=BASE+'#plant-'+p.uid,qr=qrcode(0,'M');qr.addData(url);qr.make();$('#qrb').innerHTML=`<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;width:240px">${qr.createSvgTag({scalable:true})}</div><h3 class="serif mt-3 mb-1">${p.n}</h3><div class="text-xs" style="word-break:break-all;color:var(--mut);max-width:260px">${url}</div>`;$('#qrm').classList.remove('hidden')}
 $('#qrx').onclick=()=>$('#qrm').classList.add('hidden');
 function openHash(){const m=location.hash.match(/^#plant-([A-Za-z0-9]+)$/);if(!m)return;const p=plants.find(q=>q.uid===m[1]);if(p){hashDone=true;select(p.id,true)}}
 addEventListener('hashchange',()=>{hashDone=false;openHash()});
@@ -329,7 +351,7 @@ function listView(presetStatus){
  const card=(key,l,n,c)=>{const a=lvStatus===key;return `<button type="button" data-st="${key}" aria-pressed="${a}" class="rounded-2xl p-3 text-left cursor-pointer transition" style="color:inherit;font:inherit;background:${a?'rgba(52,211,153,.18)':'rgba(255,255,255,.06)'};border:2px solid ${a?(c||'var(--ok)'):'var(--line)'}"><div class="text-2xl serif" style="color:${c||'var(--tx)'}">${n}</div><div class="text-xs" style="color:var(--mut)">${l}</div></button>`};
  $('#lvs').innerHTML=`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">${card('All','Total plants',plants.length)}${card('healthy','Healthy',sc('healthy'),S.healthy.c)}${card('water','Needs water',sc('water'),S.water.c)}${card('treatment','Under treatment',sc('treatment'),S.treatment.c)}</div><div class="flex flex-wrap gap-2 mb-3"><button type="button" class="chip" data-cat="All" aria-pressed="${lvCat==='All'}">All: ${plants.length}</button>${Object.keys(G).map(k=>`<button type="button" class="chip" data-cat="${k}" aria-pressed="${lvCat===k}">${G[k]} <span>${k}</span>: ${plants.filter(p=>p.cat===k).length}</button>`).join('')}</div>`;
  const m=plants.filter(p=>(lvStatus==='All'||eff(p)===lvStatus)&&(lvCat==='All'||p.cat===lvCat));
- $('#lvt').innerHTML=m.length?`<table class="w-full text-sm" style="border-collapse:collapse"><thead><tr style="color:var(--mut);text-align:left"><th class="p-2">Name</th><th class="p-2">Type</th><th class="p-2">Zone</th><th class="p-2">Status</th><th class="p-2">Last watered</th><th class="p-2">Map</th></tr></thead><tbody>${m.map(p=>`<tr data-i="${p.id}" tabindex="0" style="cursor:pointer;border-top:1px solid var(--line)"><td class="p-2"><b>${hesc(p.n)}</b>${p.nu?`<div style="direction:rtl;text-align:left">${hesc(p.nu)}</div>`:''}</td><td class="p-2">${G[p.cat]} <span>${hesc(p.cat)}</span></td><td class="p-2">${hesc(p.zone)}</td><td class="p-2" style="color:${S[eff(p)].c}">\u25cf <span>${S[eff(p)].t}</span>${eff(p)==='treatment'&&p.tp?`<div class="text-xs" style="color:var(--mut)">${hesc(p.tp.slice(0,70))}${p.tp.length>70?'…':''}</div>`:''}</td><td class="p-2">${p.wd}${dueIn(p)<=0?` <span style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</td><td class="p-2"><button type="button" class="chip go-pin" data-i="${p.id}">📍 Locate</button></td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut)">No plants match this status and type.</p>';
+ $('#lvt').innerHTML=m.length?`<table class="w-full text-sm" style="border-collapse:collapse"><thead><tr style="color:var(--mut);text-align:left"><th class="p-2">Name</th><th class="p-2">Type</th><th class="p-2">Zone</th><th class="p-2">Status</th><th class="p-2">Last watered</th><th class="p-2">Map</th></tr></thead><tbody>${m.map(p=>`<tr data-i="${p.id}" tabindex="0" style="cursor:pointer;border-top:1px solid var(--line)"><td class="p-2"><b>${p.n}</b>${p.nu?`<div style="direction:rtl;text-align:left">${p.nu}</div>`:''}</td><td class="p-2">${G[p.cat]} <span>${p.cat}</span></td><td class="p-2">${p.zone}</td><td class="p-2" style="color:${S[eff(p)].c}">\u25cf <span>${S[eff(p)].t}</span>${eff(p)==='treatment'&&p.tp?`<div class="text-xs" style="color:var(--mut)">${esc(p.tp).slice(0,70)}${p.tp.length>70?'…':''}</div>`:''}</td><td class="p-2">${p.wd}${dueIn(p)<=0?` <span style="color:var(--wat)">💧 ${dueTxt(p)}</span>`:''}</td><td class="p-2"><button type="button" class="chip go-pin" data-i="${p.id}">📍 Locate</button></td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut)">No plants match this status and type.</p>';
  $('#lvs').querySelectorAll('button[data-st]').forEach(b=>{b.onclick=()=>{lvStatus=b.dataset.st;listView()}});
  $('#lvs').querySelectorAll('button[data-cat]').forEach(b=>{b.onclick=()=>{lvCat=lvCat===b.dataset.cat?'All':b.dataset.cat;listView()}});
  const go=i=>{$('#lv').classList.add('hidden');select(+i,true)};
@@ -375,10 +397,10 @@ async function saveGeo(g){
     toast('GPS calibration saved for everyone');
   }catch(e){toast('Saved on this device, but could not share it: '+(e.message||'check connection'))}
 }
-(async()=>{try{const r=await fetch('/api/config',{cache:'no-cache'});if(!r.ok)return;const c=await r.json(),g=c&&c.geo;
+(async()=>{try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)return;const c=await r.json(),g=c&&c.geo;
   if(g&&g.a&&g.b&&isFinite(g.a.lat+g.b.lat+g.a.lng+g.b.lng)){geo=g;lsSet(LS_GEO,g)}}catch(e){}})();
 /* Urdu */
-const UD={'Visitor':'\u0632\u0627\u0626\u0631','Admin':'\u0645\u0646\u062a\u0638\u0645','Healthy':'\u0635\u062d\u062a \u0645\u0646\u062f','Needs water':'\u067e\u0627\u0646\u06cc \u062f\u0631\u06a9\u0627\u0631 \u06c1\u06d2','Under treatment':'\u0632\u06cc\u0631 \u0639\u0644\u0627\u062c','All types':'\u062a\u0645\u0627\u0645 \u0627\u0642\u0633\u0627\u0645','Trees':'\u062f\u0631\u062e\u062a','Shrubs':'\u062c\u06be\u0627\u0691\u06cc\u0627\u06ba','Medicinal':'\u0627\u062f\u0648\u06cc\u0627\u062a\u06cc','Flowering':'\u067e\u06be\u0648\u0644\u062f\u0627\u0631','Any health':'\u06a9\u0648\u0626\u06cc \u0628\u06be\u06cc \u062d\u0627\u0644\u062a','Zone':'\u0639\u0644\u0627\u0642\u06c1','Location':'\u0645\u0642\u0627\u0645','Last watered':'\u0622\u062e\u0631\u06cc \u0628\u0627\u0631 \u067e\u0627\u0646\u06cc','Sunlight':'\u062f\u06be\u0648\u067e','Map point':'\u0646\u0642\u0634\u06d2 \u067e\u0631 \u0645\u0642\u0627\u0645','Soil moisture':'\u0645\u0679\u06cc \u06a9\u06cc \u0646\u0645\u06cc','About this plant':'\u0627\u0633 \u067e\u0648\u062f\u06d2 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Why it matters':'\u06cc\u06c1 \u06a9\u06cc\u0648\u06ba \u0627\u06c1\u0645 \u06c1\u06d2','Care log':'\u0646\u06af\u06c1\u062f\u0627\u0634\u062a \u06a9\u0627 \u0631\u06cc\u06a9\u0627\u0631\u0688','No care recorded yet.':'\u0627\u0628\u06be\u06cc \u06a9\u0648\u0626\u06cc \u0631\u06cc\u06a9\u0627\u0631\u0688 \u0646\u06c1\u06cc\u06ba','Full sun':'\u067e\u0648\u0631\u06cc \u062f\u06be\u0648\u067e','Partial shade':'\u062c\u0632\u0648\u06cc \u0633\u0627\u06cc\u06c1','Shade':'\u0633\u0627\u06cc\u06c1','Change status':'\u062d\u0627\u0644\u062a \u062a\u0628\u062f\u06cc\u0644 \u06a9\u0631\u06cc\u06ba','Overdue for water':'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u0645\u0642\u0631\u0631\u06c1 \u0645\u062f\u062a \u06af\u0632\u0631 \u06af\u0626\u06cc','\uff0b Add a New Plant':'\uff0b \u0646\u06cc\u0627 \u067e\u0648\u062f\u0627 \u0634\u0627\u0645\u0644 \u06a9\u0631\u06cc\u06ba','\ud83d\udccb List & stats':'\ud83d\udccb \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','\ud83d\udccd My location':'\ud83d\udccd \u0645\u06cc\u0631\u0627 \u0645\u0642\u0627\u0645','\ud83d\udef0 Satellite view':'\ud83d\udef0 \u0633\u06cc\u0679\u0644\u0627\u0626\u0679 \u0645\u0646\u0638\u0631','\ud83d\uddfa Illustrated map':'\ud83d\uddfa \u062a\u0635\u0648\u06cc\u0631\u06cc \u0646\u0642\u0634\u06c1','\ud83d\udd12 Admin login':'\ud83d\udd12 \u0645\u0646\u062a\u0638\u0645 \u0644\u0627\u06af \u0627\u0646','\ud83d\udee1 Admin \u00b7 Log out':'\ud83d\udee1 \u0645\u0646\u062a\u0638\u0645 \u00b7 \u0644\u0627\u06af \u0622\u0626\u0679','Plant list & stats':'\u067e\u0648\u062f\u0648\u06ba \u06a9\u06cc \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','Total plants':'\u06a9\u0644 \u067e\u0648\u062f\u06d2','Name':'\u0646\u0627\u0645','Type':'\u0642\u0633\u0645','Status':'\u062d\u0627\u0644\u062a','\u2713 Edit':'','\u270e Edit':'\u270e \u062a\u0631\u0645\u06cc\u0645','\ud83d\uddd1 Remove':'\ud83d\uddd1 \u062d\u0630\u0641 \u06a9\u0631\u06cc\u06ba','\u25a6 QR code':'\u25a6 \u06a9\u06cc\u0648 \u0622\u0631 \u06a9\u0648\u0688','\ud83d\udca7 Mark as watered today':'\ud83d\udca7 \u0622\u062c \u067e\u0627\u0646\u06cc \u062f\u06cc\u0627 \u06af\u06cc\u0627','Close':'\u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba','Fields':'\u06a9\u06be\u06cc\u062a','About this field':'\u06a9\u06be\u06cc\u062a \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Planted':'\u0644\u06af\u0627\u06cc\u0627 \u06af\u06cc\u0627','Added to UniFlora':'\u06cc\u0648\u0646\u06cc \u0641\u0644\u0648\u0631\u0627 \u0645\u06cc\u06ba \u0634\u0627\u0645\u0644','Treatment completed':'\u0639\u0644\u0627\u062c \u0645\u06a9\u0645\u0644','Crop notes':'\u0641\u0635\u0644 \u06a9\u06d2 \u0646\u0648\u0679\u0633','Sown':'\u0628\u0648\u0627\u0626\u06cc','Harvested':'\u06a9\u0679\u0627\u0626\u06cc','Sprayed':'\u0627\u0633\u067e\u0631\u06d2'};
+const UD={'Visitor':'\u0632\u0627\u0626\u0631','Admin':'\u0645\u0646\u062a\u0638\u0645','Healthy':'\u0635\u062d\u062a \u0645\u0646\u062f','Needs water':'\u067e\u0627\u0646\u06cc \u062f\u0631\u06a9\u0627\u0631 \u06c1\u06d2','Under treatment':'\u0632\u06cc\u0631 \u0639\u0644\u0627\u062c','All types':'\u062a\u0645\u0627\u0645 \u0627\u0642\u0633\u0627\u0645','Trees':'\u062f\u0631\u062e\u062a','Shrubs':'\u062c\u06be\u0627\u0691\u06cc\u0627\u06ba','Medicinal':'\u0627\u062f\u0648\u06cc\u0627\u062a\u06cc','Flowering':'\u067e\u06be\u0648\u0644\u062f\u0627\u0631','Any health':'\u06a9\u0648\u0626\u06cc \u0628\u06be\u06cc \u062d\u0627\u0644\u062a','Zone':'\u0639\u0644\u0627\u0642\u06c1','Location':'\u0645\u0642\u0627\u0645','Last watered':'\u0622\u062e\u0631\u06cc \u0628\u0627\u0631 \u067e\u0627\u0646\u06cc','Sunlight':'\u062f\u06be\u0648\u067e','Map point':'\u0646\u0642\u0634\u06d2 \u067e\u0631 \u0645\u0642\u0627\u0645','Soil moisture':'\u0645\u0679\u06cc \u06a9\u06cc \u0646\u0645\u06cc','About this plant':'\u0627\u0633 \u067e\u0648\u062f\u06d2 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Why it matters':'\u06cc\u06c1 \u06a9\u06cc\u0648\u06ba \u0627\u06c1\u0645 \u06c1\u06d2','Care log':'\u0646\u06af\u06c1\u062f\u0627\u0634\u062a \u06a9\u0627 \u0631\u06cc\u06a9\u0627\u0631\u0688','No care recorded yet.':'\u0627\u0628\u06be\u06cc \u06a9\u0648\u0626\u06cc \u0631\u06cc\u06a9\u0627\u0631\u0688 \u0646\u06c1\u06cc\u06ba','Full sun':'\u067e\u0648\u0631\u06cc \u062f\u06be\u0648\u067e','Partial shade':'\u062c\u0632\u0648\u06cc \u0633\u0627\u06cc\u06c1','Shade':'\u0633\u0627\u06cc\u06c1','Change status':'\u062d\u0627\u0644\u062a \u062a\u0628\u062f\u06cc\u0644 \u06a9\u0631\u06cc\u06ba','Overdue for water':'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u0645\u0642\u0631\u0631\u06c1 \u0645\u062f\u062a \u06af\u0632\u0631 \u06af\u0626\u06cc','\uff0b Add a New Plant':'\uff0b \u0646\u06cc\u0627 \u067e\u0648\u062f\u0627 \u0634\u0627\u0645\u0644 \u06a9\u0631\u06cc\u06ba','\ud83d\udccb List & stats':'\ud83d\udccb \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','\ud83d\udccd My location':'\ud83d\udccd \u0645\u06cc\u0631\u0627 \u0645\u0642\u0627\u0645','\ud83d\udef0 Satellite view':'\ud83d\udef0 \u0633\u06cc\u0679\u0644\u0627\u0626\u0679 \u0645\u0646\u0638\u0631','\ud83d\uddfa Illustrated map':'\ud83d\uddfa \u062a\u0635\u0648\u06cc\u0631\u06cc \u0646\u0642\u0634\u06c1','\ud83d\udd12 Admin login':'\ud83d\udd12 \u0645\u0646\u062a\u0638\u0645 \u0644\u0627\u06af \u0627\u0646','\ud83d\udee1 Admin \u00b7 Log out':'\ud83d\udee1 \u0645\u0646\u062a\u0638\u0645 \u00b7 \u0644\u0627\u06af \u0622\u0626\u0679','Plant list & stats':'\u067e\u0648\u062f\u0648\u06ba \u06a9\u06cc \u0641\u06c1\u0631\u0633\u062a \u0627\u0648\u0631 \u0627\u0639\u062f\u0627\u062f','Total plants':'\u06a9\u0644 \u067e\u0648\u062f\u06d2','Name':'\u0646\u0627\u0645','Type':'\u0642\u0633\u0645','Status':'\u062d\u0627\u0644\u062a','\u2713 Edit':'','\u270e Edit':'\u270e \u062a\u0631\u0645\u06cc\u0645','\ud83d\uddd1 Remove':'\ud83d\uddd1 \u062d\u0630\u0641 \u06a9\u0631\u06cc\u06ba','\u25a6 QR code':'\u25a6 \u06a9\u06cc\u0648 \u0622\u0631 \u06a9\u0648\u0688','\ud83d\udca7 Mark as watered today':'\ud83d\udca7 \u0622\u062c \u067e\u0627\u0646\u06cc \u062f\u06cc\u0627 \u06af\u06cc\u0627','Close':'\u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba','Fields':'\u06a9\u06be\u06cc\u062a','About this field':'\u06a9\u06be\u06cc\u062a \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba','Planted':'\u0644\u06af\u0627\u06cc\u0627 \u06af\u06cc\u0627','Added to UniFlora':'\u06cc\u0648\u0646\u06cc \u0641\u0644\u0648\u0631\u0627 \u0645\u06cc\u06ba \u0634\u0627\u0645\u0644','Treatment completed':'\u0639\u0644\u0627\u062c \u0645\u06a9\u0645\u0644','Water reminder':'\u067e\u0627\u0646\u06cc \u06a9\u06cc \u06cc\u0627\u062f \u062f\u06c1\u0627\u0646\u06cc','Crop notes':'\u0641\u0635\u0644 \u06a9\u06d2 \u0646\u0648\u0679\u0633','Sown':'\u0628\u0648\u0627\u0626\u06cc','Harvested':'\u06a9\u0679\u0627\u0626\u06cc','Sprayed':'\u0627\u0633\u067e\u0631\u06d2'};
 const orig=new WeakMap();
 function trNode(n){if(n.nodeType===3){const t=n.nodeValue.trim();if(!t)return;if(ur){const k=orig.get(n)||t;if(UD[k]){orig.set(n,k);n.nodeValue=n.nodeValue.replace(t,UD[k])}}else if(orig.has(n)){const k=orig.get(n);n.nodeValue=n.nodeValue.replace(UD[k],k);orig.delete(n)}}else if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|SVG)$/i.test(n.tagName)){n.childNodes.forEach(trNode)}}
 let urObs=null;
@@ -403,14 +425,13 @@ $('#form').onsubmit=async e=>{e.preventDefault();const btn=$('#form button[type=
  btn.disabled=true;msg.textContent='Saving\u2026';
  try{const files=[...$('#fph').files];
   const o={n:name,b:esc($('#fb').value.trim())||'Species not identified',cat:$('#fc').value,zone:esc($('#fz').value.trim())||'Unassigned',loc:esc($('#fl').value.trim())||'Not specified',x:Math.min(100,Math.max(0,+$('#fx').value)),y:Math.min(100,Math.max(0,+$('#fy').value)),st:$('#fs').value,m:Math.min(100,Math.max(0,+$('#fm').value||0)),sun:$('#fsun').value,wd:$('#fw').value||iso(new Date()),desc:esc($('#fd').value.trim()),eco:esc($('#fe').value.trim()),nu:esc($('#fnu').value.trim()),wi:Math.min(365,Math.max(1,+$('#fwi').value||10))};
-  if($('#fpd').value)o.pd=$('#fpd').value;  /* blank = keep the existing planting date */
-  let careNote=null,clearTe=false;
+  if($('#fpd').value)o.pd=$('#fpd').value;
   if(editId===null){o.ad=today();if(o.st==='treatment')o.ts=today()}
-  else{const ps=plants[editId].st;if(ps==='treatment'&&o.st!=='treatment'){o.te=today();careNote=['Recovered','Treatment completed']}else if(ps!=='treatment'&&o.st==='treatment'){o.ts=today();clearTe=true;careNote=['Treated','Treatment started']}}
+  else{const ps=plants[editId].st;if(ps==='treatment'&&o.st!=='treatment')o.te=today();else if(ps!=='treatment'&&o.st==='treatment'){o.ts=today();delete plants[editId].te}}
   const isEdit=editId!==null,old=isEdit?Object.assign({},plants[editId]):null;let id;
-  if(isEdit){Object.assign(plants[editId],o);if(clearTe)delete plants[editId].te;if(careNote)careAdd(plants[editId],careNote[0],careNote[1]);id=editId}else{o.id=plants.length;o.uid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.log=[];plants.push(o);id=o.id}
+  if(isEdit){delete plants[editId].pd;Object.assign(plants[editId],o);id=editId}else{o.id=plants.length;o.uid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.log=[];plants.push(o);id=o.id}
   const ok=await save(true);
-  if(!ok){if(old){Object.keys(o).forEach(k=>{if(!(k in old))delete plants[id][k]});Object.assign(plants[id],old)}else plants.splice(id,1);norm(plants);pins();msg.textContent='Not saved: could not reach the server. Check your connection and try again.';btn.disabled=false;return}
+  if(!ok){if(old){delete plants[id].pd;Object.assign(plants[id],old)}else plants.splice(id,1);norm(plants);pins();msg.textContent='Not saved: could not reach the server. Check your connection and try again.';btn.disabled=false;return}
   if (files.length) {
     const n = await addPhotos(plants[id], files);
     if (n < files.length) toast('Saved, but only ' + n + ' of ' + files.length + ' photos uploaded');
@@ -431,7 +452,7 @@ filters();pins();fit();
 /* printable QR label sheet (admin) */
 function qrSheet(){
   const cells=plants.map(p=>{const qr=qrcode(0,'M');qr.addData(BASE+'#plant-'+p.uid);qr.make();
-    return `<div class="qrl"><div class="qrc">${qr.createSvgTag({scalable:true})}</div><b>${hesc(p.n)}</b><i>${hesc(p.b)}</i><span>${hesc(p.zone)}</span></div>`}).join('');
+    return `<div class="qrl"><div class="qrc">${qr.createSvgTag({scalable:true})}</div><b>${p.n}</b><i>${p.b}</i><span>${p.zone}</span></div>`}).join('');
   $('#qrsheet').innerHTML=`<div class="qrbar"><b>QR labels (${plants.length})</b><span>Scan opens the plant page</span><button class="btn" id="qrprint">🖨 Print</button><button class="btn alt" id="qrclose">Close</button></div><div class="qrgrid">${cells||'<p>No plants yet.</p>'}</div>`;
   $('#qrsheet').classList.remove('off');
   $('#qrprint').onclick=()=>window.print();
@@ -605,7 +626,7 @@ addEventListener('beforeunload',e=>{if(ME.dirty){e.preventDefault();e.returnValu
 /* Loads the saved map. Returns an error message (or '' on success). A failed load blocks saving, so a bad connection can never wipe the saved map. */
 async function meLoad(keepEdits){
   try{
-    const r=await fetch('/api/map',{cache:'no-cache'});
+    const r=await fetch('/api/map',{cache:'no-store'});
     if(r.status===404)return'The server has no /api/map route. Replace server.js with the new version and restart Node.';
     if(!r.ok)return'Could not load the map from the server (error '+r.status+').';
     const j=await r.json();
@@ -619,7 +640,7 @@ meLoad();
 
 /* ---------- photo lightbox: click a plant photo to view it full size, zoom and pan ---------- */
 const LB={s:1,x:0,y:0,min:1,max:8,open:false,list:[],i:0,title:''};
-const lbPtrs=new Map();let lbMoved=0,lbLast=null,lbPd=0,lbTap=0;
+const lbPtrs=new Map();let lbMoved=0,lbLast=null,lbPd=0,lbTap=0,lbStart=null,lbPinch=false;
 function lbClamp(){
   const st=$('#lbst'),im=$('#lbimg'),sr=st.getBoundingClientRect(),w=im.offsetWidth*LB.s,h=im.offsetHeight*LB.s;
   const mx=Math.max(0,(w-sr.width)/2),my=Math.max(0,(h-sr.height)/2);
@@ -655,6 +676,7 @@ let lbTouchDbl=0;
 $('#lbst').addEventListener('dblclick',e=>{if(Date.now()-lbTouchDbl<600)return;const r=$('#lbst').getBoundingClientRect();if(LB.s>1.05)lbReset();else lbZoom(2.5,e.clientX-r.left,e.clientY-r.top)});
 $('#lbst').addEventListener('pointerdown',e=>{
   $('#lbst').setPointerCapture(e.pointerId);lbPtrs.set(e.pointerId,[e.clientX,e.clientY]);lbMoved=0;lbLast=[e.clientX,e.clientY];
+  if(lbPtrs.size===1){lbStart=[e.clientX,e.clientY];lbPinch=false}else lbPinch=true;
   if(lbPtrs.size===2){const [a,b]=[...lbPtrs.values()];lbPd=Math.hypot(a[0]-b[0],a[1]-b[1])}
   $('#lbst').classList.add('drag');
 });
@@ -663,15 +685,24 @@ $('#lbst').addEventListener('pointermove',e=>{
   if(lbPtrs.size===2){const [a,b]=[...lbPtrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),r=$('#lbst').getBoundingClientRect();
     if(lbPd)lbZoom(d/lbPd,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);lbPd=d;lbMoved=99;return}
   const dx=e.clientX-lbLast[0],dy=e.clientY-lbLast[1];lbMoved+=Math.abs(dx)+Math.abs(dy);
-  if(LB.s>1){LB.x+=dx;LB.y+=dy;lbApply()}lbLast=[e.clientX,e.clientY];
+  if(LB.s>1.05){LB.x+=dx;LB.y+=dy;lbApply()}
+  else if(!lbPinch&&lbStart&&LB.list.length>1)$('#lbimg').style.transform=`translate(${e.clientX-lbStart[0]}px,0)`;
+  lbLast=[e.clientX,e.clientY];
 });
 const lbUp=e=>{
   if(!lbPtrs.has(e.pointerId))return;
   const wasTap=lbPtrs.size===1&&lbMoved<=6&&e.type==='pointerup';
   lbPtrs.delete(e.pointerId);if(!lbPtrs.size)$('#lbst').classList.remove('drag');
   if(lbPtrs.size===1){lbLast=[...lbPtrs.values()][0];lbPd=0}
-  /* tap on the dark area around the picture closes it; a double-tap zooms (handled by dblclick / below) */
-  if(wasTap&&e.target.id==='lbst'){closeLb();return}
+  /* swipe left/right (when not zoomed in) shows the next / previous photo */
+  if(!lbPtrs.size&&!lbPinch&&lbStart&&LB.s<=1.05){
+    const dx=e.clientX-lbStart[0],dy=e.clientY-lbStart[1];
+    if(e.type==='pointerup'&&LB.list.length>1&&Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy)){lbStart=null;lbStep(dx<0?1:-1);return}
+    lbApply();
+  }
+  /* tap on the dark area around the picture closes it (the pointer is captured, so e.target is always the stage: test the picture's position instead); a double-tap zooms */
+  const ir=$('#lbimg').getBoundingClientRect(),onImg=e.clientX>=ir.left&&e.clientX<=ir.right&&e.clientY>=ir.top&&e.clientY<=ir.bottom;
+  if(wasTap&&!onImg){closeLb();return}
   if(wasTap&&e.pointerType==='touch'){const n=Date.now();if(n-lbTap<300){lbTouchDbl=n;const r=$('#lbst').getBoundingClientRect();if(LB.s>1.05)lbReset();else lbZoom(2.5,e.clientX-r.left,e.clientY-r.top);lbTap=0}else lbTap=n}
 };
 $('#lbst').addEventListener('pointerup',lbUp);$('#lbst').addEventListener('pointercancel',lbUp);
@@ -688,3 +719,5 @@ document.addEventListener('keydown',e=>{
 /* ---------- planted / sown date label follows the category ---------- */
 function fpdT(){$('#fpdl').textContent=$('#fc').value==='Fields'?'Sown date (optional)':'Planted date (optional)'}
 $('#fc').addEventListener('change',fpdT);
+
+console.info('UniFlora build 20261214c: photos resized to about 2 MP (max '+PH_MAX_EDGE+' px)');
